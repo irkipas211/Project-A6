@@ -85,7 +85,7 @@ def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name):
     elif cmap_name == 'red_green':
         cmap = mcolors.LinearSegmentedColormap.from_list("red_green", ["red", "yellow", "green"])
     else:
-        cmap = plt.cm.get_cmap(cmap_name)
+        cmap = plt.get_cmap(cmap_name)
     
     ax.bar(theta, counts, width=width, bottom=0, edgecolor='k', color=cmap(dip_norm))
     
