@@ -13,8 +13,9 @@ st.markdown("**Input data strike dan dip (minimal 25 data masing-masing) untuk m
 # Sidebar
 st.sidebar.header("📊 Input Data")
 
-# Nama diagram
+# Nama diagram & opsi teks bin pada judul
 diagram_name = st.sidebar.text_input("Masukkan nama diagram (opsional):", value="Rose Diagram")
+show_bin_title = st.sidebar.checkbox("Tampilkan keterangan (Bin: ...°) pada judul", value=True)
 
 # Ukuran bin
 bin_size = st.sidebar.number_input(
@@ -109,7 +110,7 @@ def parse_input(text):
     return [float(x) for x in cleaned.split(',') if x.strip()]
 
 # Fungsi generate rose diagram
-def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name, label_mode, max_scale, color_mode, solid_color):
+def generate_rose_diagram(strikes, dips, diagram_name, show_bin_title, bin_deg, cmap_name, label_mode, max_scale, color_mode, solid_color):
     strikes = np.array(strikes) % 360
     dips = np.array(dips)
     
@@ -182,7 +183,8 @@ def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name, label
     elif max_scale > 0:
         ax.set_rlim(0, max_scale)
     
-    ax.set_title(f'{diagram_name} (Bin: {bin_deg}°)', fontsize=16, pad=20)
+    title_text = f'{diagram_name} (Bin: {bin_deg}°)'.strip() if show_bin_title else diagram_name
+    ax.set_title(title_text, fontsize=16, pad=20)
     
     return fig
 
@@ -242,7 +244,7 @@ if generate_button:
         
         with st.spinner("Generating diagram..."):
             fig = generate_rose_diagram(
-                strikes, dips, diagram_name, bin_size,
+                strikes, dips, diagram_name, show_bin_title, bin_size,
                 colormap_choice, label_mode, max_scale,
                 color_mode, solid_color
             )
@@ -276,7 +278,7 @@ else:
     st.markdown("""
     ### 📝 Cara Penggunaan:
 1. Masukkan data **strike** dan **dip** manual atau **upload CSV** (dalam 1 kolom: Strike/Dip)
-2. Masukkan **nama diagram** (opsional)
+2. Masukkan **nama diagram** (opsional) dan atur tampilan teks `(Bin: ...°)`
 3. Atur **ukuran bin** sesuai kebutuhan
 4. Pilih **mode warna** dan **pilihan warna**
 5. Input data secara manual atau melalui file CSV
