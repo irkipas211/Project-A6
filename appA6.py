@@ -30,6 +30,13 @@ colormap_choice = st.sidebar.selectbox(
     index=0
 )
 
+# Pilihan format label arah (Sudut atau Mata Angin)
+label_mode = st.sidebar.radio(
+    "Format Label Arah",
+    options=["Sudut (0° - 360°)", "Mata Angin (N, E, S, W)"],
+    index=0
+)
+
 # Upload CSV
 uploaded_file = st.sidebar.file_uploader("📂 Upload CSV (format: Strike/Dip dalam satu kolom)", type="csv", help="File CSV harus memiliki kolom 'Strike' dan 'Dip'")
 
@@ -48,7 +55,7 @@ def parse_input(text):
     return [float(x) for x in cleaned.split(',') if x.strip()]
 
 # Fungsi generate rose diagram
-def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name):
+def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name, label_mode):
     strikes = np.array(strikes) % 360
     dips = np.array(dips)
     
@@ -85,9 +92,26 @@ def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name):
     elif cmap_name == 'red_green':
         cmap = mcolors.LinearSegmentedColormap.from_list("red_green", ["red", "yellow", "green"])
     else:
-        cmap = plt.cm.get_cmap(cmap_name)
+        cmap = plt.get_cmap(cmap_name)
     
     ax.bar(theta, counts, width=width, bottom=0, edgecolor='k', color=cmap(dip_norm))
+    
+    # Pengaturan tampilan label sudut vs mata angin
+    if label_mode == "Mata Angin (N, E, S, W)":
+        ax.set_thetagrids([0, 90, 180, 270], labels=['N', 'E', 'S', 'W'])
+        ax.set_xticks(np.deg2rad(np.arange(0, 360, 10)), minor=True)
+        ax.tick_params(axis='x', which='major', top=True, bottom=False, direction='out', length=6, width=1, labelsize=13)
+        ax.tick_params(axis='x', which='minor', top=True, bottom=False, direction='in', length=4, width=0.8)
+        ax.xaxis.grid(False)
+        ax.yaxis.grid(True, color='black', linewidth=0.6)
+        
+        rmax = counts.max()
+        if rmax > 0:
+            ax.set_rlim(0, rmax)
+            step = max(1, int(np.ceil(rmax / 6)))
+            if step % 2 != 0 and rmax >= 4:
+                step += 1
+            ax.set_rticks(np.arange(step, rmax, step))
     
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin=dip_means.min(), vmax=dip_means.max()))
     sm.set_array([])
@@ -153,7 +177,7 @@ if generate_button:
         col3.metric("Status", "✅ Valid")
         
         with st.spinner("Generating diagram..."):
-            fig = generate_rose_diagram(strikes, dips, diagram_name, bin_size, colormap_choice)
+            fig = generate_rose_diagram(strikes, dips, diagram_name, bin_size, colormap_choice, label_mode)
             st.pyplot(fig)
             
             buf = io.BytesIO()
@@ -183,18 +207,18 @@ else:
     st.info("👈 **Silakan masukkan data di sidebar kiri atau upload CSV**")
     st.markdown("""
     ### 📝 Cara Penggunaan:
-    1. Masukkan data **strike** dan **dip** manual atau **upload CSV** (dalam 1 kolom: Strike/Dip)
-    2. Masukkan **nama diagram** (opsional)
-    3. Atur **ukuran bin** sesuai kebutuhan
-    4. Pilih **color map**
-    5. Input data secara manual atau melalui file CSV
-    6. Klik tombol **Generate Diagram**
-    7. Diagram akan muncul di halaman ini
+1. Masukkan data **strike** dan **dip** manual atau **upload CSV** (dalam 1 kolom: Strike/Dip)
+2. Masukkan **nama diagram** (opsional)
+3. Atur **ukuran bin** sesuai kebutuhan
+4. Pilih **color map**
+5. Input data secara manual atau melalui file CSV
+6. Klik tombol **Generate Diagram**
+7. Diagram akan muncul di halaman ini
     
     ### 💡 Tips:
-    - Data dapat dipisahkan dengan **koma** atau **baris baru**
-    - Contoh format: `185, 170, 173, 170` atau `185\\n170\\n173\\n170`
-    - Nilai strike biasanya antara 0-360 derajat
-    - Nilai dip biasanya antara 0-90 derajat
+- Data dapat dipisahkan dengan **koma** atau **baris baru**
+- Contoh format: `185, 170, 173, 170` atau `185\\n170\\n173\\n170`
+- Nilai strike biasanya antara 0-360 derajat
+- Nilai dip biasanya antara 0-90 derajat
 
     """)
