@@ -23,12 +23,66 @@ bin_size = st.sidebar.number_input(
     help="Lebar tiap batang pada diagram dalam derajat"
 )
 
-# Pilihan colormap
-colormap_choice = st.sidebar.selectbox(
-    "Pilih Color Map",
-    options=['viridis', 'plasma', 'inferno', 'magma', 'cividis', 'coolwarm', 'turbo', 'green_red', 'red_green'],
+# Batas lingkaran maksimum
+max_scale = st.sidebar.number_input(
+    "Batas Lingkaran Maksimum (0 = Otomatis)",
+    min_value=0, max_value=200, value=0, step=2,
+    help="Isi 0 untuk otomatis, atau isi angka tetap (misal: 10) agar skala lingkaran beberapa diagram seragam"
+)
+
+# Daftar lengkap pilihan warna tunggal & gradasi
+SOLID_COLORS = {
+    "Biru (Blue)": "#0000FF",
+    "Merah (Red)": "#FF0000",
+    "Hijau (Green)": "#008000",
+    "Kuning (Yellow)": "#FFD700",
+    "Oranye (Orange)": "#FF8C00",
+    "Ungu (Purple)": "#800080",
+    "Cyan / Biru Muda": "#00CED1",
+    "Magenta / Pink": "#FF1493",
+    "Biru Dongker (Navy)": "#000080",
+    "Hijau Tosca (Teal)": "#008080",
+    "Merah Marun (Maroon)": "#800000",
+    "Cokelat (Brown)": "#8B4513",
+    "Abu-abu (Gray)": "#808080",
+    "Hitam (Black)": "#000000",
+    "Custom (Pilih Bebas)": "custom"
+}
+
+COLORMAP_OPTIONS = [
+    'viridis', 'plasma', 'inferno', 'magma', 'cividis',
+    'coolwarm', 'turbo', 'jet', 'rainbow', 'Spectral',
+    'RdYlGn', 'RdYlBu', 'PiYG', 'PRGn', 'BrBG',
+    'Blues', 'Greens', 'Reds', 'Oranges', 'Purples',
+    'YlOrRd', 'YlGnBu', 'BuPu', 'GnBu',
+    'green_red', 'red_green'
+]
+
+# Mode warna
+color_mode = st.sidebar.radio(
+    "Mode Warna Diagram",
+    options=["Otomatis (Gradasi Dip / 1 Warna jika Dip sama)", "1 Warna (Solid)"],
     index=0
 )
+
+if color_mode == "1 Warna (Solid)":
+    colormap_choice = "viridis"
+    selected_color_label = st.sidebar.selectbox("Pilih Warna Diagram", options=list(SOLID_COLORS.keys()), index=0)
+    if SOLID_COLORS[selected_color_label] == "custom":
+        solid_color = st.sidebar.color_picker("Pilih Warna Bebas:", value="#0000FF")
+    else:
+        solid_color = SOLID_COLORS[selected_color_label]
+else:
+    colormap_choice = st.sidebar.selectbox("Pilih Color Map (Gradasi Dip)", options=COLORMAP_OPTIONS, index=0)
+    selected_color_label = st.sidebar.selectbox(
+        "Pilih Warna Tunggal (jika tidak ada perbedaan Dip)",
+        options=list(SOLID_COLORS.keys()),
+        index=0
+    )
+    if SOLID_COLORS[selected_color_label] == "custom":
+        solid_color = st.sidebar.color_picker("Pilih Warna Bebas:", value="#0000FF")
+    else:
+        solid_color = SOLID_COLORS[selected_color_label]
 
 # Pilihan format label arah (Sudut atau Mata Angin)
 label_mode = st.sidebar.radio(
@@ -55,7 +109,7 @@ def parse_input(text):
     return [float(x) for x in cleaned.split(',') if x.strip()]
 
 # Fungsi generate rose diagram
-def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name, label_mode):
+def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name, label_mode, max_scale, color_mode, solid_color):
     strikes = np.array(strikes) % 360
     dips = np.array(dips)
     
@@ -78,23 +132,36 @@ def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name, label
         counts[i] = np.sum(idx)
         dip_means[i] = np.mean(dips_full[idx]) if counts[i] > 0 else 0
     
-    dip_max = dip_means.max()
-    dip_norm = dip_means / dip_max if dip_max > 0 else dip_means
+    # Cek apakah ada perbedaan nilai dip pada bin yang terisi data
+    valid_dips = dip_means[counts > 0]
+    has_dip_variation = len(valid_dips) > 0 and (np.max(valid_dips) - np.min(valid_dips) > 1e-9)
+    use_solid = (color_mode == "1 Warna (Solid)") or (not has_dip_variation)
     
     fig = plt.figure(figsize=(10, 10))
     ax = fig.add_subplot(111, polar=True)
     ax.set_theta_zero_location('N')
     ax.set_theta_direction(-1)
     
-    # Colormap custom
-    if cmap_name == 'green_red':
-        cmap = mcolors.LinearSegmentedColormap.from_list("green_red", ["green", "yellow", "red"])
-    elif cmap_name == 'red_green':
-        cmap = mcolors.LinearSegmentedColormap.from_list("red_green", ["red", "yellow", "green"])
+    if use_solid:
+        ax.bar(theta, counts, width=width, bottom=0, edgecolor='k', color=solid_color)
     else:
-        cmap = plt.get_cmap(cmap_name)
-    
-    ax.bar(theta, counts, width=width, bottom=0, edgecolor='k', color=cmap(dip_norm))
+        if cmap_name == 'green_red':
+            cmap = mcolors.LinearSegmentedColormap.from_list("green_red", ["green", "yellow", "red"])
+        elif cmap_name == 'red_green':
+            cmap = mcolors.LinearSegmentedColormap.from_list("red_green", ["red", "yellow", "green"])
+        else:
+            cmap = plt.get_cmap(cmap_name)
+        
+        dip_min = np.min(valid_dips)
+        dip_max = np.max(valid_dips)
+        norm = mcolors.Normalize(vmin=dip_min, vmax=dip_max)
+        
+        ax.bar(theta, counts, width=width, bottom=0, edgecolor='k', color=cmap(norm(dip_means)))
+        
+        sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
+        sm.set_array([])
+        cbar = plt.colorbar(sm, ax=ax, pad=0.1)
+        cbar.set_label('Average Dip (°)', fontsize=12)
     
     # Pengaturan tampilan label sudut vs mata angin
     if label_mode == "Mata Angin (N, E, S, W)":
@@ -105,18 +172,15 @@ def generate_rose_diagram(strikes, dips, diagram_name, bin_deg, cmap_name, label
         ax.xaxis.grid(False)
         ax.yaxis.grid(True, color='black', linewidth=0.6)
         
-        rmax = counts.max()
+        rmax = max_scale if max_scale > 0 else counts.max()
         if rmax > 0:
             ax.set_rlim(0, rmax)
             step = max(1, int(np.ceil(rmax / 6)))
             if step % 2 != 0 and rmax >= 4:
                 step += 1
             ax.set_rticks(np.arange(step, rmax, step))
-    
-    sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(vmin=dip_means.min(), vmax=dip_means.max()))
-    sm.set_array([])
-    cbar = plt.colorbar(sm, ax=ax, pad=0.1)
-    cbar.set_label('Average Dip (°)', fontsize=12)
+    elif max_scale > 0:
+        ax.set_rlim(0, max_scale)
     
     ax.set_title(f'{diagram_name} (Bin: {bin_deg}°)', fontsize=16, pad=20)
     
@@ -177,7 +241,11 @@ if generate_button:
         col3.metric("Status", "✅ Valid")
         
         with st.spinner("Generating diagram..."):
-            fig = generate_rose_diagram(strikes, dips, diagram_name, bin_size, colormap_choice, label_mode)
+            fig = generate_rose_diagram(
+                strikes, dips, diagram_name, bin_size,
+                colormap_choice, label_mode, max_scale,
+                color_mode, solid_color
+            )
             st.pyplot(fig)
             
             buf = io.BytesIO()
@@ -210,7 +278,7 @@ else:
 1. Masukkan data **strike** dan **dip** manual atau **upload CSV** (dalam 1 kolom: Strike/Dip)
 2. Masukkan **nama diagram** (opsional)
 3. Atur **ukuran bin** sesuai kebutuhan
-4. Pilih **color map**
+4. Pilih **mode warna** dan **pilihan warna**
 5. Input data secara manual atau melalui file CSV
 6. Klik tombol **Generate Diagram**
 7. Diagram akan muncul di halaman ini
