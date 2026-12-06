@@ -181,10 +181,10 @@ def generate_rose_diagram(strikes, dips, diagram_name, show_bin_title, bin_deg, 
     
     # Pengaturan tampilan label sudut vs mata angin
     if label_mode == "Mata Angin (N, E, S, W)":
-        ax.set_thetagrids([0, 90, 180, 270], labels=['N', 'E', 'S', 'W'], fontsize=20, fontweight='bold')
+        ax.set_thetagrids([0, 90, 180, 270], labels=['N', 'E', 'S', 'W'], fontsize=26, fontweight='bold')
         ax.set_xticks(np.deg2rad(np.arange(0, 360, 10)), minor=True)
-        ax.tick_params(axis='x', which='major', top=True, bottom=False, direction='out', length=7, width=1.2, labelsize=20, pad=8)
-        ax.tick_params(axis='x', which='minor', top=True, bottom=False, direction='in', length=4, width=0.8)
+        ax.tick_params(axis='x', which='major', top=True, bottom=False, direction='out', length=8, width=1.5, labelsize=26, pad=10)
+        ax.tick_params(axis='x', which='minor', top=True, bottom=False, direction='in', length=5, width=0.9)
         ax.xaxis.grid(False)
         ax.yaxis.grid(True, color='black', linewidth=0.6)
         
@@ -195,21 +195,24 @@ def generate_rose_diagram(strikes, dips, diagram_name, show_bin_title, bin_deg, 
             if step % 2 != 0 and rmax >= 4:
                 step += 1
             ax.set_rticks(np.arange(step, rmax, step))
-    elif max_scale > 0:
-        ax.set_rlim(0, max_scale)
+    else:
+        ax.tick_params(axis='x', labelsize=14)
+        if max_scale > 0:
+            ax.set_rlim(0, max_scale)
     
-    # Meluruskan angka skala lingkaran tepat di sumbu tengah mata angin
+    # Meluruskan angka skala lingkaran tanpa warna latar belakang
     ax.set_rlabel_position(rlabel_angle)
-    ax.tick_params(axis='y', labelsize=11)
+    ax.tick_params(axis='y', labelsize=14)
     for label in ax.get_yticklabels():
         label.set_rotation(0)
         label.set_horizontalalignment('center')
         label.set_verticalalignment('center')
         label.set_fontweight('bold')
-        label.set_bbox(dict(boxstyle='round,pad=0.15', facecolor='white', edgecolor='none', alpha=0.85))
+        label.set_fontsize(14)
+        label.set_zorder(10)
     
     title_text = f'{diagram_name} (Bin: {bin_deg}°)'.strip() if show_bin_title else diagram_name
-    ax.set_title(title_text, fontsize=16, pad=28)
+    ax.set_title(title_text, fontsize=18, fontweight='bold', pad=35)
     
     return fig
 
