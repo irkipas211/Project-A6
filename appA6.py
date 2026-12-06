@@ -92,6 +92,21 @@ label_mode = st.sidebar.radio(
     index=0
 )
 
+# Posisi angka skala lingkaran lurus pada salah satu sumbu mata angin
+RLABEL_POSITIONS = {
+    "N (0° - Lurus Atas)": 0,
+    "E (90° - Lurus Kanan)": 90,
+    "S (180° - Lurus Bawah)": 180,
+    "W (270° - Lurus Kiri)": 270
+}
+rlabel_choice = st.sidebar.selectbox(
+    "Posisi Angka Lingkaran",
+    options=list(RLABEL_POSITIONS.keys()),
+    index=0,
+    help="Menempatkan angka lingkaran lurus di sumbu tengah mata angin (tidak serong)"
+)
+rlabel_angle = RLABEL_POSITIONS[rlabel_choice]
+
 # Upload CSV
 uploaded_file = st.sidebar.file_uploader("📂 Upload CSV (format: Strike/Dip dalam satu kolom)", type="csv", help="File CSV harus memiliki kolom 'Strike' dan 'Dip'")
 
@@ -110,7 +125,7 @@ def parse_input(text):
     return [float(x) for x in cleaned.split(',') if x.strip()]
 
 # Fungsi generate rose diagram
-def generate_rose_diagram(strikes, dips, diagram_name, show_bin_title, bin_deg, cmap_name, label_mode, max_scale, color_mode, solid_color):
+def generate_rose_diagram(strikes, dips, diagram_name, show_bin_title, bin_deg, cmap_name, label_mode, max_scale, color_mode, solid_color, rlabel_angle):
     strikes = np.array(strikes) % 360
     dips = np.array(dips)
     
@@ -166,9 +181,9 @@ def generate_rose_diagram(strikes, dips, diagram_name, show_bin_title, bin_deg, 
     
     # Pengaturan tampilan label sudut vs mata angin
     if label_mode == "Mata Angin (N, E, S, W)":
-        ax.set_thetagrids([0, 90, 180, 270], labels=['N', 'E', 'S', 'W'])
+        ax.set_thetagrids([0, 90, 180, 270], labels=['N', 'E', 'S', 'W'], fontsize=20, fontweight='bold')
         ax.set_xticks(np.deg2rad(np.arange(0, 360, 10)), minor=True)
-        ax.tick_params(axis='x', which='major', top=True, bottom=False, direction='out', length=6, width=1, labelsize=13)
+        ax.tick_params(axis='x', which='major', top=True, bottom=False, direction='out', length=7, width=1.2, labelsize=20, pad=8)
         ax.tick_params(axis='x', which='minor', top=True, bottom=False, direction='in', length=4, width=0.8)
         ax.xaxis.grid(False)
         ax.yaxis.grid(True, color='black', linewidth=0.6)
@@ -183,8 +198,18 @@ def generate_rose_diagram(strikes, dips, diagram_name, show_bin_title, bin_deg, 
     elif max_scale > 0:
         ax.set_rlim(0, max_scale)
     
+    # Meluruskan angka skala lingkaran tepat di sumbu tengah mata angin
+    ax.set_rlabel_position(rlabel_angle)
+    ax.tick_params(axis='y', labelsize=11)
+    for label in ax.get_yticklabels():
+        label.set_rotation(0)
+        label.set_horizontalalignment('center')
+        label.set_verticalalignment('center')
+        label.set_fontweight('bold')
+        label.set_bbox(dict(boxstyle='round,pad=0.15', facecolor='white', edgecolor='none', alpha=0.85))
+    
     title_text = f'{diagram_name} (Bin: {bin_deg}°)'.strip() if show_bin_title else diagram_name
-    ax.set_title(title_text, fontsize=16, pad=20)
+    ax.set_title(title_text, fontsize=16, pad=28)
     
     return fig
 
@@ -246,7 +271,7 @@ if generate_button:
             fig = generate_rose_diagram(
                 strikes, dips, diagram_name, show_bin_title, bin_size,
                 colormap_choice, label_mode, max_scale,
-                color_mode, solid_color
+                color_mode, solid_color, rlabel_angle
             )
             st.pyplot(fig)
             
@@ -280,7 +305,7 @@ else:
 1. Masukkan data **strike** dan **dip** manual atau **upload CSV** (dalam 1 kolom: Strike/Dip)
 2. Masukkan **nama diagram** (opsional) dan atur tampilan teks `(Bin: ...°)`
 3. Atur **ukuran bin** sesuai kebutuhan
-4. Pilih **mode warna** dan **pilihan warna**
+4. Pilih **mode warna**, **pilihan warna**, dan **posisi angka lingkaran**
 5. Input data secara manual atau melalui file CSV
 6. Klik tombol **Generate Diagram**
 7. Diagram akan muncul di halaman ini
