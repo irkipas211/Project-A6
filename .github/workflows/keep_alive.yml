@@ -1,0 +1,49 @@
+name: Keep Streamlit Alive
+
+on:
+  schedule:
+    # Berjalan otomatis setiap 8 jam agar selalu aman sebelum batas idle 12 jam Streamlit
+    - cron: '0 */8 * * *'
+  # Memunculkan tombol tes manual di tab Actions
+  workflow_dispatch:
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Playwright and Chromium
+        run: |
+          pip install playwright
+          playwright install chromium
+
+      - name: Visit Streamlit App and Wake Up if Sleeping
+        run: |
+          python -c "
+          from playwright.sync_api import sync_playwright
+
+          URL = 'https://projecta6-2.streamlit.app/'
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              print(f'Membuka {URL} ...')
+              page.goto(URL, timeout=60000)
+              page.wait_for_timeout(15000)
+
+              wake_button = page.locator('button:has-text(\"Yes, get this app back up!\")')
+              if wake_button.is_visible():
+                  print('Aplikasi tertidur. Mengklik tombol wake up...')
+                  wake_button.click()
+                  page.wait_for_timeout(20000)
+                  print('Aplikasi berhasil dibangunkan!')
+              else:
+                  print('Aplikasi sudah aktif!')
+
+              browser.close()
+          "
