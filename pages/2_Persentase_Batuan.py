@@ -786,9 +786,10 @@ tab_beku, tab_sedimen, tab_piro = st.tabs(["Batuan Beku", "Batuan Sedimen", "Bat
 with tab_beku:
     with st.container(border=True):
         st.subheader("Pilih Diagram Batuan Beku")
-        diagram_mode = st.selectbox(
+        diagram_mode = st.radio(
             "Diagram yang ditampilkan",
             options=IGNEOUS_MODES,
+            horizontal=True,
             key="rock_diagram_mode_select",
         )
 
