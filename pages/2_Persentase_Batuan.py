@@ -219,7 +219,7 @@ def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=No
 
 
 def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None, p_val=None, f_val=None):
-    """Segitiga terbalik A-P-F dengan skala 0-100 di luar sisi dan label di dalam kotak masing-masing."""
+    """Segitiga terbalik A-P-F dengan skala luar 0-100 tanpa angka dobel/tumpuk."""
     ax.plot([0.0, 1.0, 0.5, 0.0], [0.0, 0.0, -SQRT3_2, 0.0], color="black", linewidth=1.8, zorder=3)
 
     # Garis horizontal F = 10%, 60%, 90%
@@ -294,7 +294,7 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
         px_poly, py_poly = polygons[selected_field]
         ax.fill(px_poly, py_poly, color="#4cc9f0", alpha=0.50, zorder=1)
 
-    # Tick marks & angka 0..100 di luar sisi kiri, kanan, dan atas (seperti segitiga atas)
+    # Tick marks & angka 0..100 di luar sisi kiri, kanan, dan atas (tanpa angka tumpuk)
     for t in range(0, 110, 10):
         f = t / 100.0
         xl, yl = _apf_edge_x(f, "left"), -SQRT3_2 * f
@@ -309,28 +309,29 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
         ax.plot([xb, xb], [0.0, 0.012], color="black", linewidth=1.0, zorder=3)
         ax.text(xb, 0.022, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va="bottom")
 
-    # Tick & angka di luar untuk rasio atas (10, 35, 65) serta batas 50 & 90
-    for r in [0.10, 0.35, 0.65]:
-        ax.plot([r, r], [0.0, 0.012], color="black", linewidth=1.0, zorder=3)
-        ax.text(r, 0.048, f"{int(r * 100)}", fontsize=8.2, fontweight="bold", ha="center", va="bottom")
-
-    ax.plot([0.50, 0.50], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10 - 0.012], color="black", linewidth=1.0, zorder=3)
-    ax.text(0.50, -SQRT3_2 * 0.10 - 0.022, "50", fontsize=8.2, fontweight="bold", ha="center", va="top")
-
-    xr_90 = _apf_line_x(0.90, 0.10)
-    ax.plot([xr_90, xr_90], [-SQRT3_2 * 0.10, 0.012], color="black", linewidth=0.9, linestyle=":", zorder=2)
-    ax.text(xr_90, 0.048, "90", fontsize=8.2, fontweight="bold", ha="center", va="bottom")
-
-    # Label sudut persis rujukan
-    ax.text(-0.04, 0.062, "alkali\nfeldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
-    ax.text(1.04, 0.062, "plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
+    # Label sudut
+    ax.text(-0.04, 0.075, "alkali\nfeldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
+    ax.text(1.04, 0.075, "plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
     ax.text(0.50, -SQRT3_2 - 0.036, "foid minerals", fontsize=10.5, fontweight="bold", ha="center", va="top")
 
-    # Label di dalam kotak masing-masing (F = 0..10%)
-    ax.text(0.052, -SQRT3_2 * 0.048, "foid-bearing\nalkali\ntrachyte", fontsize=5.2, fontweight="bold", ha="center", va="center", linespacing=0.95)
+    # Label di dalam kotak zona atas (F = 0..10%)
     ax.text(0.225, -SQRT3_2 * 0.048, "foid-bearing\ntrachyte", fontsize=7.4, ha="center", va="center", linespacing=1.05)
-    ax.text(0.495, -SQRT3_2 * 0.048, "foid-bearing\nlatite", fontsize=7.4, ha="center", va="center", linespacing=1.05)
+    ax.text(0.500, -SQRT3_2 * 0.048, "foid-bearing\nlatite", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.835, -SQRT3_2 * 0.048, "foid-bearing\nandesite/basalt", fontsize=6.6, ha="center", va="center", linespacing=1.05)
+
+    # Label kotak kiri atas: pakai leader pendek ke dalam kotak agar tidak menabrak batas
+    ax.annotate(
+        "foid-bearing\nalkali trachyte",
+        xy=(0.055, -SQRT3_2 * 0.050),
+        xytext=(-0.08, -SQRT3_2 * 0.16),
+        fontsize=6.8,
+        fontweight="bold",
+        ha="right",
+        va="center",
+        linespacing=1.05,
+        arrowprops=dict(arrowstyle="-|>", color="black", lw=1.0, mutation_scale=9, shrinkA=1, shrinkB=1),
+        zorder=5,
+    )
 
     # Label zona tengah (F = 10..60%)
     ax.text(0.205, -SQRT3_2 * 0.35, "phonolite", fontsize=8.6, ha="center", va="center", rotation=-60)
@@ -351,7 +352,7 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
             ax.plot([0.5 + 0.5 * pn, pn], [-SQRT3_2 * (1.0 - pn), 0.0], color="#b22222", linewidth=1.6, zorder=4)
             ax.plot([0.5 * (1.0 - an), 1.0 - an], [-SQRT3_2 * (1.0 - an), 0.0], color="#b22222", linewidth=1.6, zorder=4)
 
-    ax.set_xlim(-0.26, 1.26)
+    ax.set_xlim(-0.28, 1.26)
     ax.set_ylim(-SQRT3_2 - 0.11, 0.14)
     ax.set_aspect("equal")
     ax.axis("off")
@@ -424,7 +425,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# 1. Box Pemilihan Paling Atas
 with st.container(border=True):
     st.subheader("Pilih Segitiga Diagram")
     col_mode, col_sample = st.columns([1.6, 1])
@@ -437,7 +437,6 @@ with st.container(border=True):
     with col_sample:
         sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
 
-# 2. Tata letak identik: Input -> Tabel Perhitungan -> Plot & Rekap Data
 if diagram_mode == DIAGRAM_MODES[0]:
     with st.container(border=True):
         st.subheader("Input Jumlah Titik / Cacahan (Q, A, P)")
