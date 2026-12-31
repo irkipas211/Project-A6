@@ -14,7 +14,7 @@ st.set_page_config(
 )
 
 st.title("🧱 Litologi Log / Stratigrafi Komposit")
-st.caption("Edit Header, Isi, dan Footer terpisah; pilih kertas A0–A4 serta unduh gabungan atau per bagian.")
+st.caption("Edit Header, Isi, dan Footer terpisah; pilih kertas A0–A4 dengan skala cetak presisi.")
 
 INCH_PER_CM = 1.0 / 2.54
 
@@ -162,12 +162,14 @@ def get_paper_dims_cm(paper: str, orientation: str) -> tuple[float, float]:
     return (h_cm, w_cm) if orientation == "Landscape" else (w_cm, h_cm)
 
 
-def calc_locked_log_height_cm(total_m: float, ratio_n: int) -> float:
-    return max((max(total_m, 0.0) * 100.0) / max(ratio_n, 1), 1.0)
+def calc_locked_log_heights_cm(total_m: float, ratio_n: int, track_hdr_cm: float) -> tuple[float, float]:
+    """Mengembalikan (plot_h_cm, body_h_cm) tanpa batas panjang maksimal."""
+    plot_h_cm = max((max(total_m, 0.0) * 100.0) / max(ratio_n, 1), 0.5)
+    body_h_cm = track_hdr_cm + plot_h_cm
+    return plot_h_cm, body_h_cm
 
 
 def group_contiguous_spans(df: pd.DataFrame, col: str) -> list[tuple[float, float, str]]:
-    """Menggabungkan baris berurutan dengan nilai kolom sama (diabaikan jika kosong)."""
     spans: list[tuple[float, float, str]] = []
     cur_val: str | None = None
     cur_y0: float | None = None
@@ -294,6 +296,8 @@ def render_strat_body_into_bbox(
     df: pd.DataFrame,
     y_min: float,
     y_max: float,
+    track_hdr_cm: float,
+    plot_h_cm: float,
     tick_step: float = 1.0,
     invert_y: bool = False,
     notes_wrap_width: int = 88,
@@ -304,7 +308,7 @@ def render_strat_body_into_bbox(
         2,
         8,
         figure=fig,
-        height_ratios=[0.24, 0.76],
+        height_ratios=[track_hdr_cm, plot_h_cm],
         width_ratios=[0.55, 1.35, 2.35, 0.95, 0.55, 4.35, 0.45, 0.55],
         hspace=0.0,
         wspace=0.0,
@@ -477,11 +481,26 @@ with st.container(border=True):
     with c4:
         tick_step = st.number_input("Interval Skala (m)", min_value=0.5, max_value=25.0, value=1.0, step=0.5, key="log_tick")
     with c5:
-        scale_mode = st.selectbox("Skala", options=["Otomatis Pas 1 Lembar", "Skala Terkunci"], key="log_scale_mode")
+        scale_mode = st.selectbox("Skala", options=["Skala Terkunci", "Otomatis Pas 1 Lembar"], key="log_scale_mode")
 
     fixed_ratio = 100
+    track_hdr_cm = 3.5
     if scale_mode == "Skala Terkunci":
-        fixed_ratio = int(st.number_input("Rasio Skala (1 : N)", min_value=10, max_value=5000, value=100, step=10, key="log_ratio"))
+        sc1, sc2, sc3 = st.columns([2, 2, 2])
+        with sc1:
+            preset_choice = st.selectbox(
+                "Pilih Skala (1 : N)",
+                options=["1 : 25", "1 : 50", "1 : 100", "1 : 200", "1 : 250", "1 : 500", "Custom"],
+                index=2,
+                key="log_scale_preset",
+            )
+        with sc2:
+            if preset_choice == "Custom":
+                fixed_ratio = int(st.number_input("Nilai N Custom (1 : N)", min_value=1, max_value=100000, value=100, step=5, key="log_ratio"))
+            else:
+                fixed_ratio = int(preset_choice.split(":")[1].strip())
+        with sc3:
+            track_hdr_cm = float(st.number_input("Tinggi Header Kolom (cm)", min_value=2.0, max_value=8.0, value=3.5, step=0.5, key="log_track_hdr_cm"))
 
 # --- EDIT TERPISAH: HEADER | ISI | FOOTER ---
 tab_hdr, tab_body, tab_ftr = st.tabs(["📝 Header", "🧱 Isi (Lapisan)", "🧾 Footer"])
@@ -559,7 +578,7 @@ footer_payload = {
     "kredit_footer": ftr_kredit,
 }
 
-# --- HITUNG RENTANG & SKALA TERUKUR ---
+# --- HITUNG RENTANG & SKALA PRESISI (TANPA BATAS PANJANG) ---
 valid_df = normalize_layers_df(edited_df)
 if len(valid_df) > 0:
     b_series = pd.to_numeric(valid_df["Bottom_m"], errors="coerce").dropna()
@@ -581,20 +600,23 @@ footer_h_cm = h_cm * 0.12
 
 if scale_mode == "Otomatis Pas 1 Lembar":
     body_h_cm = max(h_cm - header_h_cm - footer_h_cm, 5.0)
-    eff_ratio = (total_m * 100.0) / body_h_cm
+    plot_h_cm = max(body_h_cm - track_hdr_cm, 1.0)
+    eff_ratio = (total_m * 100.0) / plot_h_cm
     scale_text = f"1 : {eff_ratio:,.0f}".replace(",", ".")
     export_h_cm = h_cm
+    cm_per_m = plot_h_cm / total_m
 else:
     eff_ratio = float(fixed_ratio)
     scale_text = f"1 : {fixed_ratio:,.0f}".replace(",", ".")
-    body_h_cm = calc_locked_log_height_cm(total_m, int(fixed_ratio))
+    plot_h_cm, body_h_cm = calc_locked_log_heights_cm(total_m, int(fixed_ratio), track_hdr_cm)
     export_h_cm = header_h_cm + body_h_cm + footer_h_cm
-    if export_h_cm > h_cm:
-        st.warning(
-            f"Skala {scale_text} membutuhkan tinggi isi ~{body_h_cm:.1f} cm "
-            f"(total ~{export_h_cm:.1f} cm), melebihi tinggi kertas {paper_size} ({h_cm:.1f} cm). "
-            "PDF terukur akan mengikuti tinggi skala; cetak dengan Actual Size / 100%."
-        )
+    cm_per_m = 100.0 / eff_ratio
+
+st.info(
+    f"Skala aktif: **{scale_text}** (`1 m` lapangan = **`{cm_per_m:.2f} cm`** di kertas, "
+    f"tinggi area grafik **`{plot_h_cm:.2f} cm`**, total tinggi **`{export_h_cm:.2f} cm`**). "
+    "Saat mencetak PDF, pilih **Actual Size / 100%**."
+)
 
 notes_wrap = {"A0": 135, "A1": 115, "A2": 98, "A3": 82, "A4": 64}[paper_size]
 
@@ -605,11 +627,11 @@ gs_m = GridSpec(
     1,
     figure=fig_merged,
     height_ratios=[header_h_cm, body_h_cm, footer_h_cm],
-    hspace=0.04,
+    hspace=0.0,
     left=0.05,
     right=0.98,
-    top=0.98,
-    bottom=0.02,
+    top=1.0,
+    bottom=0.0,
 )
 ax_h = fig_merged.add_subplot(gs_m[0, 0])
 draw_header_panel(ax_h, header_payload, paper_size, orientation, scale_text, total_m)
@@ -620,6 +642,8 @@ render_strat_body_into_bbox(
     df=valid_df,
     y_min=y_min,
     y_max=y_max,
+    track_hdr_cm=track_hdr_cm,
+    plot_h_cm=plot_h_cm,
     tick_step=float(tick_step),
     invert_y=invert_axis,
     notes_wrap_width=notes_wrap,
@@ -627,14 +651,14 @@ render_strat_body_into_bbox(
 ax_f = fig_merged.add_subplot(gs_m[2, 0])
 draw_footer_panel(ax_f, footer_payload)
 
-# --- BUILD FIGURE TERPISAH (BERSIH, TANPA AXES TUMPUK) ---
+# --- BUILD FIGURE TERPISAH (PRESISI) ---
 fig_hdr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, header_h_cm * INCH_PER_CM), facecolor="white")
 ax_hdr_only = fig_hdr_only.add_subplot(111)
 draw_header_panel(ax_hdr_only, header_payload, paper_size, orientation, scale_text, total_m)
 fig_hdr_only.subplots_adjust(left=0.02, right=0.98, top=0.95, bottom=0.05)
 
 fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, body_h_cm * INCH_PER_CM), facecolor="white")
-body_bbox = fig_body_only.add_axes([0.05, 0.02, 0.93, 0.96]).get_position()
+body_bbox = fig_body_only.add_axes([0.05, 0.0, 0.93, 1.0]).get_position()
 for _ax in list(fig_body_only.axes):
     _ax.remove()
 render_strat_body_into_bbox(
@@ -643,6 +667,8 @@ render_strat_body_into_bbox(
     df=valid_df,
     y_min=y_min,
     y_max=y_max,
+    track_hdr_cm=track_hdr_cm,
+    plot_h_cm=plot_h_cm,
     tick_step=float(tick_step),
     invert_y=invert_axis,
     notes_wrap_width=notes_wrap,
