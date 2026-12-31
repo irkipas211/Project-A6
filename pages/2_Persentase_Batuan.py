@@ -369,7 +369,7 @@ with st.container(border=True):
     with col_sample:
         sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
 
-# 2. Konten berganti penuh sesuai selectbox
+# 2. Tata letak identik: Input -> Tabel Perhitungan -> Plot & Rekap Data
 if diagram_mode == DIAGRAM_MODES[0]:
     # --- SEGITIGA ATAS (QAPF Vulkanik) ---
     with st.container(border=True):
@@ -480,6 +480,14 @@ else:
     active_field = classify_apf_field(a_cnt, p_cnt, f_cnt) if field_override == APF_FIELD_OPTIONS[0] else field_override
     klas_apf = klas_custom.strip() or active_field
 
+    render_calc_table(
+        "Perhitungan A-P-F",
+        [("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct), ("Feldspatoid (F)", f_cnt, f_pct)],
+        total_apf,
+        has_apf,
+        f"Klasifikasi A-P-F: {klas_apf}",
+    )
+
     with st.container(border=True):
         col_plot, col_meta = st.columns([1.4, 0.8])
         with col_plot:
@@ -524,11 +532,3 @@ else:
             )
             st.dataframe(df_apf, width="stretch", key="rock_apf_lower_table")
             st.metric("Total Cacahan A-P-F", f"{total_apf}")
-
-    render_calc_table(
-        "Perhitungan A-P-F",
-        [("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct), ("Feldspatoid (F)", f_cnt, f_pct)],
-        total_apf,
-        has_apf,
-        f"Klasifikasi A-P-F: {klas_apf}",
-    )
