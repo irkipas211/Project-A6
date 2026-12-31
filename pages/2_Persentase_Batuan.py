@@ -160,6 +160,17 @@ def apf_to_xy(a_pct: float, p_pct: float, f_pct: float, flip_vertical: bool = Fa
     return x, y
 
 
+def fisher_to_xy(ash_pct: float, lapilli_pct: float, block_pct: float):
+    total = ash_pct + lapilli_pct + block_pct
+    if total <= 0:
+        return 0.5, SQRT3_2 / 3.0
+    ln = lapilli_pct / total
+    bn = block_pct / total
+    x = ln + 0.5 * bn
+    y = SQRT3_2 * bn
+    return x, y
+
+
 def _ratio_line_x(r: float, q_frac: float) -> float:
     t = q_frac / 0.60
     return (1.0 - t) * r + t * (0.3 + 0.4 * r)
@@ -252,6 +263,27 @@ def classify_plagioclase(an_pct: float) -> str:
     if an_pct < 90:
         return "Bytownite"
     return "Anorthite"
+
+
+def classify_fisher_1984(ash_pct: float, lapilli_pct: float, block_pct: float) -> str:
+    total = ash_pct + lapilli_pct + block_pct
+    if total <= 0:
+        return "Belum ada data (0)"
+    bn = (block_pct / total) * 100.0
+    an = (ash_pct / total) * 100.0
+    ln = (lapilli_pct / total) * 100.0
+
+    if bn >= 70.0:
+        return "Agglomerate (Pyroclastic Breccia)"
+    if bn >= 30.0:
+        return "Tuff Breccia"
+    denom = an + ln
+    ash_ratio = (an / denom * 100.0) if denom > 0 else 50.0
+    if ash_ratio >= 70.0:
+        return "Tuff"
+    if ash_ratio <= 30.0:
+        return "Lapilli-Stone"
+    return "Lapilli Tuff"
 
 
 def ext_to_an_candidates(ext_angle: float) -> list[float]:
@@ -559,6 +591,52 @@ def draw_michel_levy(ax, ext_angle: float | None = None, branch: str = "Kanan (�
             )
 
     ax.set_ylabel("Sudut Pemadaman Maksimum (°)", fontsize=9.5, fontweight="bold")
+
+
+def draw_fisher_1984(ax, show_guides: bool = True, ash_val=None, lap_val=None, blk_val=None):
+    """Segitiga Fisher & Schmincke (1984) runcing di atas, tanpa warna latar, angka tanpa %."""
+    tri_x = [0.0, 1.0, 0.5, 0.0]
+    tri_y = [0.0, 0.0, SQRT3_2, 0.0]
+    ax.plot(tri_x, tri_y, color="black", linewidth=2.0, zorder=3)
+
+    for b_frac in [0.30, 0.70]:
+        xl = 0.5 * b_frac
+        xr = 1.0 - 0.5 * b_frac
+        y_line = SQRT3_2 * b_frac
+        ax.plot([xl, xr], [y_line, y_line], color="black", linewidth=1.6, zorder=2)
+
+    ax.plot([0.30, 0.30 * 0.70 + 0.5 * 0.30], [0.0, SQRT3_2 * 0.30], color="black", linewidth=1.6, zorder=2)
+    ax.plot([0.70, 0.70 * 0.70 + 0.5 * 0.30], [0.0, SQRT3_2 * 0.30], color="black", linewidth=1.6, zorder=2)
+
+    ax.text(0.5 * 0.30 - 0.025, SQRT3_2 * 0.30, "30", fontsize=10, fontweight="bold", ha="right", va="center")
+    ax.text(0.5 * 0.70 - 0.025, SQRT3_2 * 0.70, "70", fontsize=10, fontweight="bold", ha="right", va="center")
+    ax.text(1.0 - 0.5 * 0.30 + 0.025, SQRT3_2 * 0.30, "30", fontsize=10, fontweight="bold", ha="left", va="center")
+    ax.text(1.0 - 0.5 * 0.70 + 0.025, SQRT3_2 * 0.70, "70", fontsize=10, fontweight="bold", ha="left", va="center")
+    ax.text(0.30, -0.025, "70", fontsize=10, fontweight="bold", ha="center", va="top")
+    ax.text(0.70, -0.025, "30", fontsize=10, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.50, SQRT3_2 + 0.035, "Blocks And Bombs\n> 64 mm", fontsize=11.5, fontweight="bold", ha="center", va="bottom")
+    ax.text(-0.04, -0.055, "Ash < 2 mm", fontsize=11, fontweight="bold", ha="center", va="top")
+    ax.text(1.04, -0.055, "Lapilli 2 - 64 mm", fontsize=11, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.50, SQRT3_2 * 0.80, "Agglomerate\n(Pyroclastic\nBreccia)", fontsize=8.8, fontweight="bold", ha="center", va="center", linespacing=1.05)
+    ax.text(0.50, SQRT3_2 * 0.50, "Tuff Breccia", fontsize=10.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.19, SQRT3_2 * 0.13, "Tuff", fontsize=9.8, fontweight="bold", ha="center", va="center")
+    ax.text(0.50, SQRT3_2 * 0.15, "Lapilli Tuff", fontsize=10.0, fontweight="bold", ha="center", va="center")
+    ax.text(0.81, SQRT3_2 * 0.13, "Lapilli-\nStone", fontsize=9.2, fontweight="bold", ha="center", va="center", linespacing=1.05)
+
+    if show_guides and ash_val is not None and lap_val is not None and blk_val is not None:
+        total = ash_val + lap_val + blk_val
+        if total > 0:
+            an, ln, bn = ash_val / total, lap_val / total, blk_val / total
+            ax.plot([0.5 * bn, 1.0 - 0.5 * bn], [SQRT3_2 * bn, SQRT3_2 * bn], color="#b22222", linewidth=1.5, zorder=4)
+            ax.plot([0.5 + 0.5 * ln, ln], [SQRT3_2 * (1.0 - ln), 0.0], color="#b22222", linewidth=1.5, zorder=4)
+            ax.plot([0.5 * (1.0 - an), 1.0 - an], [SQRT3_2 * (1.0 - an), 0.0], color="#b22222", linewidth=1.5, zorder=4)
+
+    ax.set_xlim(-0.18, 1.18)
+    ax.set_ylim(-0.12, SQRT3_2 + 0.14)
+    ax.set_aspect("equal")
+    ax.axis("off")
 
 
 def render_calc_table(title: str, rows: list[tuple[str, int, float]], total_cnt: int, has_data: bool, footer_text: str):
@@ -895,4 +973,83 @@ with tab_sedimen:
     st.info("Siapkan modul klasifikasi Batuan Sedimen di sini (misalnya diagram Q-F-L, Pettijohn, atau Folk).")
 
 with tab_piro:
-    st.info("Siapkan modul klasifikasi Batuan Piroklastik di sini (misalnya Fisher atau Schmid).")
+    with st.container(border=True):
+        st.subheader("Input Persentase / Cacahan — Fisher & Schmincke (1984)")[cite: 4]
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            ash_cnt = st.number_input("Ash (< 2 mm)", min_value=0, value=0, step=1, key="piro_ash_cnt")[cite: 4]
+        with p2:
+            lap_cnt = st.number_input("Lapilli (2–64 mm)", min_value=0, value=0, step=1, key="piro_lap_cnt")[cite: 4]
+        with p3:
+            blk_cnt = st.number_input("Blocks & Bombs (> 64 mm)", min_value=0, value=0, step=1, key="piro_blk_cnt")[cite: 4]
+
+        po1, po2, po3 = st.columns([1, 1, 1.2])
+        with po1:
+            show_piro_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="piro_show_guides")
+        with po2:
+            piro_point_color = st.color_picker("Warna Titik Plot", value="#ff0000", key="piro_point_color")
+        with po3:
+            piro_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="piro_klas_custom")
+
+    total_piro = ash_cnt + lap_cnt + blk_cnt
+    has_piro = total_piro > 0
+    ash_pct = (ash_cnt / total_piro * 100.0) if has_piro else 0.0
+    lap_pct = (lap_cnt / total_piro * 100.0) if has_piro else 0.0
+    blk_pct = (blk_cnt / total_piro * 100.0) if has_piro else 0.0
+    klas_piro = piro_custom.strip() or (classify_fisher_1984(ash_pct, lap_pct, blk_pct) if has_piro else "Belum ada data (0)")[cite: 4]
+
+    render_calc_table(
+        "Perhitungan Fisher & Schmincke (1984)",[cite: 4]
+        [
+            ("Ash (< 2 mm)", ash_cnt, ash_pct),[cite: 4]
+            ("Lapilli (2–64 mm)", lap_cnt, lap_pct),[cite: 4]
+            ("Blocks & Bombs (> 64 mm)", blk_cnt, blk_pct),[cite: 4]
+        ],
+        total_piro,
+        has_piro,
+        f"Klasifikasi Piroklastik: {klas_piro}",
+    )
+
+    with st.container(border=True):
+        col_plot, col_meta = st.columns([1.4, 0.8])
+        with col_plot:
+            fig_piro, ax_piro = plt.subplots(figsize=(7.6, 7.0), facecolor="white")
+            draw_fisher_1984(
+                ax_piro,
+                show_guides=show_piro_guides and has_piro,
+                ash_val=ash_pct if has_piro else None,
+                lap_val=lap_pct if has_piro else None,
+                blk_val=blk_pct if has_piro else None,
+            )[cite: 4]
+            if has_piro:
+                px, py = fisher_to_xy(ash_pct, lap_pct, blk_pct)
+                ax_piro.scatter([px], [py], s=240, color=piro_point_color, edgecolors="black", linewidth=0.8, zorder=6)
+                if sample_label.strip():
+                    ax_piro.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+
+            plt.tight_layout()
+            st.pyplot(fig_piro)
+
+            buf_piro = io.BytesIO()
+            fig_piro.savefig(buf_piro, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+            suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "fisher_1984"
+            st.download_button(
+                "Unduh Diagram Fisher & Schmincke (PNG)",[cite: 4]
+                data=buf_piro.getvalue(),
+                file_name=f"piroklastik_{suffix}.png",
+                mime="image/png",
+                key="rock_piro_png",
+            )
+            plt.close(fig_piro)
+
+        with col_meta:
+            st.subheader("Rekap Data Piroklastik")
+            df_piro = pd.DataFrame(
+                {
+                    "Fraksi": ["Ash (< 2 mm)", "Lapilli (2–64 mm)", "Blocks & Bombs (> 64 mm)"],[cite: 4]
+                    "Cacahan": [ash_cnt, lap_cnt, blk_cnt],
+                    "Persentase (%)": [round(ash_pct, 2), round(lap_pct, 2), round(blk_pct, 2)],
+                }
+            )
+            st.dataframe(df_piro, width="stretch", key="rock_piro_table")
+            st.metric("Total Cacahan", f"{total_piro}")
