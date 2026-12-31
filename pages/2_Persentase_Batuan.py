@@ -1,4 +1,6 @@
 import io
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -7,6 +9,9 @@ import streamlit as st
 st.set_page_config(page_title="Persentase Batuan — Streckeisen", page_icon="🪨", layout="wide")
 st.title("🪨 Persentase Batuan — Klasifikasi Litologi")
 st.caption("Kelompokkan klasifikasi per litologi lewat tab; di dalam Batuan Beku tersedia QAPF, A-P-F, dan Michel-Lévy.")
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+REF_IMAGE_PATH = BASE_DIR / "assets" / "wentworth_3d.jpg"
 
 SQRT3_2 = np.sqrt(3.0) / 2.0
 
@@ -132,6 +137,39 @@ STRECKEISEN_PLAG_PICK = {
     },
 }
 
+WENTWORTH_DATA = [
+    ("Bongkah (Boulder)", "> 256 mm", "< -8", "Konglomerat / Breksi"),
+    ("Berangkal (Cobble)", "64 – 256 mm", "-6 s.d. -8", "Konglomerat / Breksi"),
+    ("Kerakal (Pebble)", "4 – 64 mm", "-2 s.d. -6", "Konglomerat / Breksi"),
+    ("Kerikil (Granule)", "2 – 4 mm", "-1 s.d. -2", "Konglomerat / Breksi"),
+    ("Pasir Sangat Kasar (Very Coarse Sand)", "1 – 2 mm", "0 s.d. -1", "Batupasir sangat kasar"),
+    ("Pasir Kasar (Coarse Sand)", "0,5 – 1 mm", "1 s.d. 0", "Batupasir kasar"),
+    ("Pasir Sedang (Medium Sand)", "0,25 – 0,5 mm", "2 s.d. 1", "Batupasir sedang"),
+    ("Pasir Halus (Fine Sand)", "0,125 – 0,25 mm", "3 s.d. 2", "Batupasir halus"),
+    ("Pasir Sangat Halus (Very Fine Sand)", "0,0625 – 0,125 mm", "4 s.d. 3", "Batupasir sangat halus"),
+    ("Lanau (Silt)", "0,004 – 0,0625 mm", "8 s.d. 4", "Batulanau (Siltstone)"),
+    ("Lempung (Clay)", "< 0,004 mm", "> 8", "Batulempung (Claystone)"),
+]
+
+
+def render_reference_image(upload_key: str):
+    if REF_IMAGE_PATH.exists():
+        st.image(
+            str(REF_IMAGE_PATH),
+            caption="Klasifikasi Batupasir berdasarkan Persen Matriks (< 0,03 mm) dan Q-F-R",
+            use_container_width=True,
+        )
+        return
+
+    st.warning(f"File `{REF_IMAGE_PATH.name}` belum ditemukan di folder `assets/`.")
+    uploaded = st.file_uploader(
+        "Unggah gambar referensi sementara",
+        type=["jpg", "jpeg", "png"],
+        key=upload_key,
+    )
+    if uploaded is not None:
+        st.image(uploaded, caption="Diagram Referensi", use_container_width=True)
+
 
 def fmt_id(val: float, decimals: int = 2) -> str:
     return f"{val:.{decimals}f}".replace(".", ",")
@@ -161,7 +199,6 @@ def apf_to_xy(a_pct: float, p_pct: float, f_pct: float, flip_vertical: bool = Fa
 
 
 def fisher_to_xy(ash_pct: float, lapilli_pct: float, block_pct: float):
-    # Puncak (0.5, SQRT3_2) = Blocks & Bombs, Kiri (0, 0) = Lapilli, Kanan (1, 0) = Ash
     total = ash_pct + lapilli_pct + block_pct
     if total <= 0:
         return 0.5, SQRT3_2 / 3.0
@@ -173,9 +210,6 @@ def fisher_to_xy(ash_pct: float, lapilli_pct: float, block_pct: float):
 
 
 def schmid_to_xy(vitric_pct: float, lithic_pct: float, crystal_pct: float):
-    # Puncak (0.5, SQRT3_2) = Pumis, Fragmen Gelas
-    # Kiri bawah (0, 0) = Fragmen Batuan (ditukar dengan kristal)
-    # Kanan bawah (1, 0) = Fragmen Kristal (ditukar dengan batuan)
     total = vitric_pct + lithic_pct + crystal_pct
     if total <= 0:
         return 0.5, SQRT3_2 / 3.0
@@ -183,6 +217,17 @@ def schmid_to_xy(vitric_pct: float, lithic_pct: float, crystal_pct: float):
     cn = crystal_pct / total
     x = cn + 0.5 * vn
     y = SQRT3_2 * vn
+    return x, y
+
+
+def sed_to_xy(q_pct: float, f_pct: float, r_pct: float):
+    total = q_pct + f_pct + r_pct
+    if total <= 0:
+        return 0.5, SQRT3_2 / 3.0
+    qn = q_pct / total
+    rn = r_pct / total
+    x = rn + 0.5 * qn
+    y = SQRT3_2 * qn
     return x, y
 
 
@@ -316,6 +361,32 @@ def classify_schmid_1981(vitric_pct: float, lithic_pct: float, crystal_pct: floa
     if cn >= 50.0:
         return "Tuf Kristal"
     return "Tuf Campuran"
+
+
+def classify_arenite(q_pct: float, f_pct: float, r_pct: float) -> str:
+    total = q_pct + f_pct + r_pct
+    if total <= 0:
+        return "Belum ada data (0)"
+    qn = (q_pct / total) * 100.0
+    fn = (f_pct / total) * 100.0
+    rn = (r_pct / total) * 100.0
+    if qn >= 95.0:
+        return "Quartz Arenite"
+    if qn >= 75.0:
+        return "Sub-Arkose" if fn >= rn else "Sub-lithic Arenite"
+    return "Arkosic Arenite" if fn >= rn else "Lithic Arenite"
+
+
+def classify_wacke(q_pct: float, f_pct: float, r_pct: float) -> str:
+    total = q_pct + f_pct + r_pct
+    if total <= 0:
+        return "Belum ada data (0)"
+    qn = (q_pct / total) * 100.0
+    fn = (f_pct / total) * 100.0
+    rn = (r_pct / total) * 100.0
+    if qn >= 95.0:
+        return "Quartz Wacke"
+    return "Feldspathic Greywacke" if fn >= rn else "Lithic Greywacke"
 
 
 def ext_to_an_candidates(ext_angle: float) -> list[float]:
@@ -626,7 +697,6 @@ def draw_michel_levy(ax, ext_angle: float | None = None, branch: str = "Kanan (�
 
 
 def draw_fisher_1984(ax, show_guides: bool = True, ash_val=None, lap_val=None, blk_val=None):
-    """Segitiga Fisher & Schmincke (1984) runcing di atas, tanpa warna latar, angka tanpa %."""
     tri_x = [0.0, 1.0, 0.5, 0.0]
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=2.0, zorder=3)
@@ -672,7 +742,6 @@ def draw_fisher_1984(ax, show_guides: bool = True, ash_val=None, lap_val=None, b
 
 
 def draw_schmid_1981(ax, show_guides: bool = True, v_val=None, l_val=None, c_val=None):
-    """Segitiga Schmid (1981) runcing di atas, tanpa warna latar, angka tanpa %, tukar Lithik & Kristal."""
     tri_x = [0.0, 1.0, 0.5, 0.0]
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=2.0, zorder=3)
@@ -708,6 +777,88 @@ def draw_schmid_1981(ax, show_guides: bool = True, v_val=None, l_val=None, c_val
 
     ax.set_xlim(-0.20, 1.20)
     ax.set_ylim(-0.12, SQRT3_2 + 0.14)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+
+def draw_arenite_triangle(ax, show_guides: bool = True, q_val=None, f_val=None, r_val=None):
+    tri_x = [0.0, 1.0, 0.5, 0.0]
+    tri_y = [0.0, 0.0, SQRT3_2, 0.0]
+    ax.plot(tri_x, tri_y, color="black", linewidth=2.0, zorder=3)
+
+    ax.plot([0.5, 0.5], [0.0, SQRT3_2 * 0.90], color="black", linewidth=1.6, zorder=2)
+
+    for q_frac, lw in [(0.95, 1.4), (0.75, 1.6)]:
+        y_side = SQRT3_2 * q_frac
+        xl = 0.5 * q_frac
+        xr = 1.0 - 0.5 * q_frac
+        y_mid = SQRT3_2 * (2.0 * q_frac - 1.0)
+        ax.plot([xl, 0.5], [y_side, y_mid], color="black", linewidth=lw, zorder=2)
+        ax.plot([xr, 0.5], [y_side, y_mid], color="black", linewidth=lw, zorder=2)
+
+    ax.text(0.5 * 0.95 - 0.02, SQRT3_2 * 0.95, "5", fontsize=9.5, fontweight="bold", ha="right", va="center")
+    ax.text(1.0 - 0.5 * 0.95 + 0.02, SQRT3_2 * 0.95, "5", fontsize=9.5, fontweight="bold", ha="left", va="center")
+    ax.text(0.5 * 0.75 - 0.025, SQRT3_2 * 0.75, "25", fontsize=10, fontweight="bold", ha="right", va="center")
+    ax.text(1.0 - 0.5 * 0.75 + 0.025, SQRT3_2 * 0.75, "25", fontsize=10, fontweight="bold", ha="left", va="center")
+    ax.text(0.5, -0.025, "50", fontsize=10, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.50, SQRT3_2 + 0.03, "Quartz", fontsize=11.5, fontweight="bold", ha="center", va="bottom")
+    ax.text(-0.02, -0.045, "Feldspar", fontsize=11, fontweight="bold", ha="center", va="top")
+    ax.text(1.02, -0.045, "Rock Fragments", fontsize=11, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.50, SQRT3_2 * 0.87, "Quartz\nArenite", fontsize=7.0, fontweight="bold", ha="center", va="center", linespacing=0.95)
+    ax.text(0.425, SQRT3_2 * 0.74, "Sub-\nArkose", fontsize=8.0, fontweight="bold", ha="center", va="center", linespacing=1.0)
+    ax.text(0.575, SQRT3_2 * 0.74, "Sub-lithic\nArenite", fontsize=7.6, fontweight="bold", ha="center", va="center", linespacing=1.0)
+    ax.text(0.28, SQRT3_2 * 0.19, "Arkosic Arenite", fontsize=9.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.72, SQRT3_2 * 0.19, "Lithic Arenite", fontsize=9.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.24, SQRT3_2 * 0.45, "Arkose", fontsize=9.5, fontweight="bold", ha="center", va="center", rotation=60)
+
+    if show_guides and q_val is not None and f_val is not None and r_val is not None:
+        total = q_val + f_val + r_val
+        if total > 0:
+            qn, fn, rn = q_val / total, f_val / total, r_val / total
+            ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [SQRT3_2 * qn, SQRT3_2 * qn], color="#00e600", linewidth=1.8, zorder=4)
+            ax.plot([0.5 + 0.5 * rn, rn], [SQRT3_2 * (1.0 - rn), 0.0], color="#00e600", linewidth=1.8, zorder=4)
+            ax.plot([0.5 * (1.0 - fn), 1.0 - fn], [SQRT3_2 * (1.0 - fn), 0.0], color="#00e600", linewidth=1.8, zorder=4)
+
+    ax.set_xlim(-0.16, 1.16)
+    ax.set_ylim(-0.11, SQRT3_2 + 0.12)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+
+def draw_wacke_triangle(ax, show_guides: bool = True, q_val=None, f_val=None, r_val=None):
+    tri_x = [0.0, 1.0, 0.5, 0.0]
+    tri_y = [0.0, 0.0, SQRT3_2, 0.0]
+    ax.plot(tri_x, tri_y, color="black", linewidth=2.0, zorder=3)
+
+    q_frac = 0.95
+    ax.plot([0.5 * q_frac, 0.5], [SQRT3_2 * q_frac, SQRT3_2 * (2.0 * q_frac - 1.0)], color="black", linewidth=1.4, zorder=2)
+    ax.plot([1.0 - 0.5 * q_frac, 0.5], [SQRT3_2 * q_frac, SQRT3_2 * (2.0 * q_frac - 1.0)], color="black", linewidth=1.4, zorder=2)
+    ax.plot([0.5, 0.5], [0.0, SQRT3_2 * 0.90], color="black", linewidth=1.6, zorder=2)
+
+    ax.text(0.5 * 0.95 - 0.02, SQRT3_2 * 0.95, "5", fontsize=9.5, fontweight="bold", ha="right", va="center")
+    ax.text(1.0 - 0.5 * 0.95 + 0.02, SQRT3_2 * 0.95, "5", fontsize=9.5, fontweight="bold", ha="left", va="center")
+    ax.text(0.5, -0.025, "50", fontsize=10, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.50, SQRT3_2 + 0.03, "Quartz", fontsize=11.5, fontweight="bold", ha="center", va="bottom")
+    ax.text(-0.02, -0.045, "Feldspar", fontsize=11, fontweight="bold", ha="center", va="top")
+    ax.text(1.02, -0.045, "Rock Fragments", fontsize=11, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.50, SQRT3_2 * 0.87, "Quartz\nWacke", fontsize=7.5, fontweight="bold", ha="center", va="center", linespacing=0.95)
+    ax.text(0.28, SQRT3_2 * 0.24, "Feldspathic\nGreywacke", fontsize=9.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.72, SQRT3_2 * 0.24, "Lithic\nGreywacke", fontsize=9.5, fontweight="bold", ha="center", va="center")
+
+    if show_guides and q_val is not None and f_val is not None and r_val is not None:
+        total = q_val + f_val + r_val
+        if total > 0:
+            qn, fn, rn = q_val / total, f_val / total, r_val / total
+            ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [SQRT3_2 * qn, SQRT3_2 * qn], color="#00e600", linewidth=1.8, zorder=4)
+            ax.plot([0.5 + 0.5 * rn, rn], [SQRT3_2 * (1.0 - rn), 0.0], color="#00e600", linewidth=1.8, zorder=4)
+            ax.plot([0.5 * (1.0 - fn), 1.0 - fn], [SQRT3_2 * (1.0 - fn), 0.0], color="#00e600", linewidth=1.8, zorder=4)
+
+    ax.set_xlim(-0.16, 1.16)
+    ax.set_ylim(-0.11, SQRT3_2 + 0.12)
     ax.set_aspect("equal")
     ax.axis("off")
 
@@ -872,7 +1023,7 @@ with tab_beku:
                 summary_df = pd.DataFrame(
                     {"Komponen": ["Kuarsa (Q)", "Alkali Feldspar (A)", "Plagioklas (P)"], "Cacahan": [q_cnt, a_cnt, p_cnt], "Persentase (%)": [round(q_pct, 2), round(a_pct, 2), round(p_pct, 2)]}
                 )
-                st.dataframe(summary_df, width="stretch", key="rock_streckeisen_table")
+                st.dataframe(summary_df, use_container_width=True, key="rock_streckeisen_table")
                 st.metric("Total Cacahan QAP", f"{total_qap}")
 
     elif diagram_mode == IGNEOUS_MODES[1]:
@@ -962,7 +1113,7 @@ with tab_beku:
                 df_apf = pd.DataFrame(
                     {"Komponen": ["Alkali Feldspar (A)", "Plagioklas (P)", "Feldspatoid (F)"], "Cacahan": [a_cnt, p_cnt, f_cnt], "Persentase (%)": [round(a_pct, 2), round(p_pct, 2), round(f_pct, 2)]}
                 )
-                st.dataframe(df_apf, width="stretch", key="rock_apf_lower_table")
+                st.dataframe(df_apf, use_container_width=True, key="rock_apf_lower_table")
                 st.metric("Total Cacahan A-P-F", f"{total_apf}")
 
     else:
@@ -1044,7 +1195,117 @@ with tab_beku:
         r3.metric("Michel-Lévy (%An)", st.session_state.get("ig_an", "—"))
 
 with tab_sedimen:
-    st.info("Siapkan modul klasifikasi Batuan Sedimen di sini (misalnya diagram Q-F-L, Pettijohn, atau Folk).")
+    sed_page = st.radio(
+        "Halaman Sedimen",
+        options=[
+            "Skala Wentworth (1922)",
+            "Arenite (Matriks < 15%)",
+            "Wacke (Matriks 15–75%)",
+        ],
+        horizontal=True,
+        key="sed_page_select",
+    )
+
+    if sed_page == "Skala Wentworth (1922)":
+        with st.container(border=True):
+            st.subheader("Tabel Diagram Skala Wentworth (1922)")
+            df_wentworth = pd.DataFrame(
+                WENTWORTH_DATA,
+                columns=["Nama Besar Butir", "Ukuran (mm)", "Skala Phi (φ)", "Nama Batuan Sedimen"],
+            )
+            st.dataframe(df_wentworth, use_container_width=True, hide_index=True, key="sed_wentworth_table")
+
+    else:
+        is_wacke = sed_page == "Wacke (Matriks 15–75%)"
+        prefix = "wacke" if is_wacke else "arenite"
+
+        with st.container(border=True):
+            st.subheader("Diagram Klasifikasi Batupasir (Arenites – Wackes – Mudstones)")
+            render_reference_image(upload_key=f"sed_{prefix}_ref_upload")
+
+        with st.container(border=True):
+            st.subheader(f"Input Persentase / Cacahan — {sed_page}")
+            sd1, sd2, sd3 = st.columns(3)
+            with sd1:
+                sq_cnt = st.number_input("Quartz (Q)", min_value=0, value=0, step=1, key=f"sed_{prefix}_q_cnt")
+            with sd2:
+                sf_cnt = st.number_input("Feldspar (F)", min_value=0, value=0, step=1, key=f"sed_{prefix}_f_cnt")
+            with sd3:
+                sr_cnt = st.number_input("Rock Fragments (R)", min_value=0, value=0, step=1, key=f"sed_{prefix}_r_cnt")
+
+            sdo1, sdo2, sdo3 = st.columns([1, 1, 1.2])
+            with sdo1:
+                show_sed_guides = st.checkbox("Tampilkan garis proyeksi hijau", value=True, key=f"sed_{prefix}_show_guides")
+            with sdo2:
+                sed_point_color = st.color_picker("Warna Titik Plot", value="#ff0000", key=f"sed_{prefix}_point_color")
+            with sdo3:
+                sed_custom = st.text_input("Override Klasifikasi (opsional)", value="", key=f"sed_{prefix}_klas_custom")
+
+        total_sed = sq_cnt + sf_cnt + sr_cnt
+        has_sed = total_sed > 0
+        sq_pct = (sq_cnt / total_sed * 100.0) if has_sed else 0.0
+        sf_pct = (sf_cnt / total_sed * 100.0) if has_sed else 0.0
+        sr_pct = (sr_cnt / total_sed * 100.0) if has_sed else 0.0
+
+        classifier_sed = classify_wacke if is_wacke else classify_arenite
+        klas_sed = sed_custom.strip() or (classifier_sed(sq_pct, sf_pct, sr_pct) if has_sed else "Belum ada data (0)")
+
+        render_calc_table(
+            f"Perhitungan {sed_page}",
+            [
+                ("Quartz (Q)", sq_cnt, sq_pct),
+                ("Feldspar (F)", sf_cnt, sf_pct),
+                ("Rock Fragments (R)", sr_cnt, sr_pct),
+            ],
+            total_sed,
+            has_sed,
+            f"Klasifikasi Sedimen: {klas_sed}",
+        )
+
+        with st.container(border=True):
+            col_plot, col_meta = st.columns([1.4, 0.8])
+            with col_plot:
+                fig_sed, ax_sed = plt.subplots(figsize=(7.6, 7.0), facecolor="white")
+                drawer_sed = draw_wacke_triangle if is_wacke else draw_arenite_triangle
+                drawer_sed(
+                    ax_sed,
+                    show_guides=show_sed_guides and has_sed,
+                    q_val=sq_pct if has_sed else None,
+                    f_val=sf_pct if has_sed else None,
+                    r_val=sr_pct if has_sed else None,
+                )
+                if has_sed:
+                    px, py = sed_to_xy(sq_pct, sf_pct, sr_pct)
+                    ax_sed.scatter([px], [py], s=240, color=sed_point_color, edgecolors="black", linewidth=0.8, zorder=6)
+                    if sample_label.strip():
+                        ax_sed.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+
+                plt.tight_layout()
+                st.pyplot(fig_sed)
+
+                buf_sed = io.BytesIO()
+                fig_sed.savefig(buf_sed, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+                suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else prefix
+                st.download_button(
+                    f"Unduh Diagram {sed_page} (PNG)",
+                    data=buf_sed.getvalue(),
+                    file_name=f"sedimen_{prefix}_{suffix}.png",
+                    mime="image/png",
+                    key=f"sed_{prefix}_png",
+                )
+                plt.close(fig_sed)
+
+            with col_meta:
+                st.subheader(f"Rekap Data {prefix.capitalize()}")
+                df_sed = pd.DataFrame(
+                    {
+                        "Komponen": ["Quartz (Q)", "Feldspar (F)", "Rock Fragments (R)"],
+                        "Cacahan": [sq_cnt, sf_cnt, sr_cnt],
+                        "Persentase (%)": [round(sq_pct, 2), round(sf_pct, 2), round(sr_pct, 2)],
+                    }
+                )
+                st.dataframe(df_sed, use_container_width=True, key=f"sed_{prefix}_table")
+                st.metric("Total Cacahan", f"{total_sed}")
 
 with tab_piro:
     piro_page = st.radio(
@@ -1133,7 +1394,7 @@ with tab_piro:
                         "Persentase (%)": [round(lap_pct, 2), round(ash_pct, 2), round(blk_pct, 2)],
                     }
                 )
-                st.dataframe(df_piro, width="stretch", key="rock_piro_fisher_table")
+                st.dataframe(df_piro, use_container_width=True, key="rock_piro_fisher_table")
                 st.metric("Total Cacahan", f"{total_piro}")
 
     else:
@@ -1217,5 +1478,5 @@ with tab_piro:
                         "Persentase (%)": [round(lith_pct, 2), round(crys_pct, 2), round(vitr_pct, 2)],
                     }
                 )
-                st.dataframe(df_sch, width="stretch", key="rock_piro_schmid_table")
+                st.dataframe(df_sch, use_container_width=True, key="rock_piro_schmid_table")
                 st.metric("Total Cacahan", f"{total_schmid}")
