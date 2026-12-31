@@ -679,30 +679,6 @@ with st.container(border=True):
                     use_container_width=True,
                 )
     else:
-        st.markdown("### 🧱 Isi (Kolom Stratigrafi)")
-        st.pyplot(fig_body_only, use_container_width=True)
-        b_dl1, b_dl2 = st.columns(2)
-        with b_dl1:
-            st.download_button(
-                "Unduh Isi (PDF)",
-                data=fig_to_bytes(fig_body_only, "pdf"),
-                file_name=f"isi_log_{paper_size}.pdf",
-                mime="application/pdf",
-                key="dl_body_pdf",
-                use_container_width=True,
-            )
-        with b_dl2:
-            if not is_vector_only:
-                st.download_button(
-                    "Unduh Isi (PNG)",
-                    data=fig_to_bytes(fig_body_only, "png", dpi=300),
-                    file_name=f"isi_log_{paper_size}.png",
-                    mime="image/png",
-                    key="dl_body_png",
-                    use_container_width=True,
-                )
-
-        st.divider()
         st.markdown("### 📝 Header")
         st.pyplot(fig_hdr_only, use_container_width=True)
         h_dl1, h_dl2 = st.columns(2)
@@ -723,6 +699,30 @@ with st.container(border=True):
                     file_name=f"header_{paper_size}.png",
                     mime="image/png",
                     key="dl_hdr_png",
+                    use_container_width=True,
+                )
+
+        st.divider()
+        st.markdown("### 🧱 Isi (Kolom Stratigrafi)")
+        st.pyplot(fig_body_only, use_container_width=True)
+        b_dl1, b_dl2 = st.columns(2)
+        with b_dl1:
+            st.download_button(
+                "Unduh Isi (PDF)",
+                data=fig_to_bytes(fig_body_only, "pdf"),
+                file_name=f"isi_log_{paper_size}.pdf",
+                mime="application/pdf",
+                key="dl_body_pdf",
+                use_container_width=True,
+            )
+        with b_dl2:
+            if not is_vector_only:
+                st.download_button(
+                    "Unduh Isi (PNG)",
+                    data=fig_to_bytes(fig_body_only, "png", dpi=300),
+                    file_name=f"isi_log_{paper_size}.png",
+                    mime="image/png",
+                    key="dl_body_png",
                     use_container_width=True,
                 )
 
