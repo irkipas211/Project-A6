@@ -6,7 +6,7 @@ import streamlit as st
 
 st.set_page_config(page_title="Persentase Batuan (QAPF)", page_icon="🪨", layout="wide")
 st.title("🪨 Persentase Batuan — Perhitungan & Diagram Terner QAPF")
-st.caption("Hitung persentase komposisi Q, A, P dari jumlah cacahan titik dan plot ke diagram terner QAPF.")
+st.caption("Hitung persentase komposisi Q, A, P dari jumlah titik dan plot ke diagram terner QAPF.")
 
 SQRT3_2 = np.sqrt(3.0) / 2.0
 
@@ -202,7 +202,7 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     ax.axis("off")
 
 
-st.subheader("Input Jumlah Titik / Cacahan (Q, A, P)")
+st.subheader("Input Jumlah Titik (Q, A, P)")
 c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
 with c1:
     q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
