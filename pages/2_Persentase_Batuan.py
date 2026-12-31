@@ -68,13 +68,17 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
 
-    # Garis horizontal Q = 5%, 20%, 60%, 90%
-    for q_pct, lw in [(5, 1.2), (20, 1.4), (60, 1.5), (90, 1.2)]:
-        q_frac = q_pct / 100.0
-        y_line = SQRT3_2 * q_frac
-        x_left = 0.5 * q_frac
-        x_right = 1.0 - 0.5 * q_frac
-        ax.plot([x_left, x_right], [y_line, y_line], color="black", linewidth=lw, zorder=2)
+    # Garis horizontal Q = 90% (hanya pada puncak Q)
+    q90 = 0.90
+    ax.plot([0.5 * q90, 1.0 - 0.5 * q90], [SQRT3_2 * q90, SQRT3_2 * q90], color="black", linewidth=1.3, zorder=2)
+
+    # Garis horizontal Q = 60% (penuh dari kiri ke kanan)
+    q60 = 0.60
+    ax.plot([0.5 * q60, 1.0 - 0.5 * q60], [SQRT3_2 * q60, SQRT3_2 * q60], color="black", linewidth=1.5, zorder=2)
+
+    # Garis horizontal Q = 20% (penuh dari kiri ke kanan)
+    q20 = 0.20
+    ax.plot([0.5 * q20, 1.0 - 0.5 * q20], [SQRT3_2 * q20, SQRT3_2 * q20], color="black", linewidth=1.4, zorder=2)
 
     # Garis pembagi rasio P/(P+Af) = 0.10, 0.35, 0.65, 0.90 (dari Q=0% sampai Q=60%)
     for r in [0.10, 0.35, 0.65, 0.90]:
@@ -82,26 +86,34 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
         x1, y1 = 0.3 + 0.4 * r, 0.6 * SQRT3_2
         ax.plot([x0, x1], [y0, y1], color="black", linewidth=1.3, zorder=2)
 
-    # Tick marks & angka 10..90 di ketiga sisi
+    # Garis Q = 5% hanya di zona Af-P (r <= 0.65), tidak memotong Basalt/Andesite
+    q5 = 0.05
+    y5 = SQRT3_2 * q5
+    x5_left = 0.5 * q5
+    t5 = q5 / 0.60
+    x5_r_exact = (1.0 - t5) * 0.65 + t5 * (0.3 + 0.4 * 0.65)
+    ax.plot([x5_left, x5_r_exact], [y5, y5], color="black", linewidth=1.2, zorder=2)
+
+    # Tick marks pendek & lurus di ketiga sisi + angka 10..90
     for t in range(10, 100, 10):
         f = t / 100.0
 
         # Sisi kiri (Q naik 10..90 dari bawah ke atas)
         xl, yl = 0.5 * f, SQRT3_2 * f
-        ax.plot([xl, xl - 0.012], [yl, yl + 0.006], color="black", linewidth=0.9)
+        ax.plot([xl, xl - 0.010], [yl, yl], color="black", linewidth=1.0, zorder=3)
         ax.text(xl - 0.018, yl, f"{t}", fontsize=8.5, fontweight="bold", ha="right", va="center")
 
         # Sisi kanan (10 di atas -> 90 di bawah, tepat di tepi segitiga)
         xr, yr = 0.5 + 0.5 * f, SQRT3_2 * (1.0 - f)
-        ax.plot([xr, xr + 0.012], [yr, yr + 0.006], color="black", linewidth=0.9)
+        ax.plot([xr, xr + 0.010], [yr, yr], color="black", linewidth=1.0, zorder=3)
         ax.text(xr + 0.018, yr, f"{t}", fontsize=8.5, fontweight="bold", ha="left", va="center")
 
         # Sisi bawah (Af: 90 di kiri -> 10 di kanan)
         xb = f
-        ax.plot([xb, xb], [0.0, -0.012], color="black", linewidth=0.9)
+        ax.plot([xb, xb], [0.0, -0.012], color="black", linewidth=1.0, zorder=3)
         ax.text(xb, -0.022, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va="top")
 
-    # Angka 0 dan 100 di ketiga sudut (persis seperti gambar rujukan)
+    # Angka 0 dan 100 di ketiga sudut
     ax.text(0.475, SQRT3_2, "100", fontsize=8.5, fontweight="bold", ha="right", va="center")
     ax.text(0.515, SQRT3_2 + 0.002, "0", fontsize=8.5, fontweight="bold", ha="left", va="center")
 
@@ -116,20 +128,32 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     ax.text(-0.05, -0.058, "K-Feldspar", fontsize=11, fontweight="bold", ha="center", va="top")
     ax.text(1.04, -0.058, "Plagioclase", fontsize=11, fontweight="bold", ha="center", va="top")
 
-    # Label bidang sesuai gambar rujukan
-    ax.text(0.245, SQRT3_2 * 0.41, "K-\nfe\nld\nsp\nar\n\nrhyo\nlite", fontsize=7.0, fontweight="bold", ha="center", va="center", linespacing=1.05)
-    ax.text(0.325, SQRT3_2 * 0.40, "Syeno-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
-    ax.text(0.500, SQRT3_2 * 0.40, "Monzo-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
-    ax.text(0.695, SQRT3_2 * 0.40, "Dacite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    # Label K-feldspar rhyolite menyamping mengikuti kemiringan sisi kiri
+    ax.text(
+        0.255,
+        SQRT3_2 * 0.40,
+        "K-feldspar rhyolite",
+        fontsize=6.8,
+        fontweight="bold",
+        ha="center",
+        va="center",
+        rotation=60,
+        rotation_mode="anchor",
+    )
 
-    ax.text(0.095, SQRT3_2 * 0.105, "K-\nFeldspar\nquartz\ntrachyte", fontsize=6.2, fontweight="bold", ha="center", va="center", linespacing=1.05)
-    ax.text(0.255, SQRT3_2 * 0.115, "Quartz trachyte", fontsize=7.0, fontweight="bold", ha="center", va="center")
-    ax.text(0.500, SQRT3_2 * 0.115, "Quartz latite", fontsize=7.0, fontweight="bold", ha="center", va="center")
-    ax.text(0.755, SQRT3_2 * 0.115, "Basalt/Andesite", fontsize=7.0, fontweight="bold", ha="center", va="center")
+    # Label bidang lainnya
+    ax.text(0.345, SQRT3_2 * 0.40, "Syeno-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.510, SQRT3_2 * 0.40, "Monzo-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.700, SQRT3_2 * 0.40, "Dacite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+
+    ax.text(0.105, SQRT3_2 * 0.115, "K-Feldspar\nquartz\ntrachyte", fontsize=6.0, fontweight="bold", ha="center", va="center", linespacing=1.05)
+    ax.text(0.265, SQRT3_2 * 0.125, "Quartz trachyte", fontsize=7.0, fontweight="bold", ha="center", va="center")
+    ax.text(0.505, SQRT3_2 * 0.125, "Quartz latite", fontsize=7.0, fontweight="bold", ha="center", va="center")
+    ax.text(0.770, SQRT3_2 * 0.135, "Basalt/Andesite", fontsize=7.2, fontweight="bold", ha="center", va="center")
 
     ax.text(0.068, SQRT3_2 * 0.025, "K-Feldspar\ntrachyte", fontsize=5.8, fontweight="bold", ha="center", va="center", linespacing=1.0)
-    ax.text(0.200, SQRT3_2 * 0.025, "Trachyte", fontsize=6.8, fontweight="bold", ha="center", va="center")
-    ax.text(0.500, SQRT3_2 * 0.025, "Latite", fontsize=6.8, fontweight="bold", ha="center", va="center")
+    ax.text(0.205, SQRT3_2 * 0.025, "Trachyte", fontsize=6.8, fontweight="bold", ha="center", va="center")
+    ax.text(0.505, SQRT3_2 * 0.025, "Latite", fontsize=6.8, fontweight="bold", ha="center", va="center")
 
     # 3 Garis proyeksi merah melewati titik plot
     if show_guides and q_val is not None and af_val is not None and p_val is not None:
@@ -142,11 +166,11 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
 
             # 1. Garis horizontal konstan Q
             ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [py, py], color="#b22222", linewidth=1.6, zorder=4)
-            # 2. Garis konstan P (sejajar sisi kiri, diperpanjang sedikit keluar tepi bawah)
+            # 2. Garis konstan P (diperpanjang sedikit keluar tepi bawah)
             x_p1, y_p1 = 0.5 + 0.5 * pn, SQRT3_2 * (1.0 - pn)
             dx_p, dy_p = pn - x_p1, 0.0 - y_p1
             ax.plot([x_p1, pn + 0.05 * dx_p], [y_p1, 0.0 + 0.05 * dy_p], color="#b22222", linewidth=1.6, zorder=4)
-            # 3. Garis konstan Af (sejajar sisi kanan, diperpanjang sedikit keluar tepi bawah)
+            # 3. Garis konstan Af (diperpanjang sedikit keluar tepi bawah)
             x_a1, y_a1 = 0.5 * (1.0 - an), SQRT3_2 * (1.0 - an)
             dx_a, dy_a = (1.0 - an) - x_a1, 0.0 - y_a1
             ax.plot([x_a1, (1.0 - an) + 0.05 * dx_a], [y_a1, 0.0 + 0.05 * dy_a], color="#b22222", linewidth=1.6, zorder=4)
