@@ -161,12 +161,13 @@ def apf_to_xy(a_pct: float, p_pct: float, f_pct: float, flip_vertical: bool = Fa
 
 
 def fisher_to_xy(ash_pct: float, lapilli_pct: float, block_pct: float):
+    # Puncak (0.5, SQRT3_2) = Blocks & Bombs, Kiri (0, 0) = Lapilli, Kanan (1, 0) = Ash
     total = ash_pct + lapilli_pct + block_pct
     if total <= 0:
         return 0.5, SQRT3_2 / 3.0
-    ln = lapilli_pct / total
+    an = ash_pct / total
     bn = block_pct / total
-    x = ln + 0.5 * bn
+    x = an + 0.5 * bn
     y = SQRT3_2 * bn
     return x, y
 
@@ -278,11 +279,11 @@ def classify_fisher_1984(ash_pct: float, lapilli_pct: float, block_pct: float) -
     if bn >= 30.0:
         return "Tuff Breccia"
     denom = an + ln
-    ash_ratio = (an / denom * 100.0) if denom > 0 else 50.0
-    if ash_ratio >= 70.0:
-        return "Tuff"
-    if ash_ratio <= 30.0:
+    lap_ratio = (ln / denom * 100.0) if denom > 0 else 50.0
+    if lap_ratio >= 70.0:
         return "Lapilli-Stone"
+    if lap_ratio <= 30.0:
+        return "Tuff"
     return "Lapilli Tuff"
 
 
@@ -616,22 +617,22 @@ def draw_fisher_1984(ax, show_guides: bool = True, ash_val=None, lap_val=None, b
     ax.text(0.70, -0.025, "30", fontsize=10, fontweight="bold", ha="center", va="top")
 
     ax.text(0.50, SQRT3_2 + 0.035, "Blocks And Bombs\n> 64 mm", fontsize=11.5, fontweight="bold", ha="center", va="bottom")
-    ax.text(-0.04, -0.055, "Ash < 2 mm", fontsize=11, fontweight="bold", ha="center", va="top")
-    ax.text(1.04, -0.055, "Lapilli 2 - 64 mm", fontsize=11, fontweight="bold", ha="center", va="top")
+    ax.text(-0.04, -0.055, "Lapilli 2 - 64 mm", fontsize=11, fontweight="bold", ha="center", va="top")
+    ax.text(1.04, -0.055, "Ash < 2 mm", fontsize=11, fontweight="bold", ha="center", va="top")
 
     ax.text(0.50, SQRT3_2 * 0.80, "Agglomerate\n(Pyroclastic\nBreccia)", fontsize=8.8, fontweight="bold", ha="center", va="center", linespacing=1.05)
     ax.text(0.50, SQRT3_2 * 0.50, "Tuff Breccia", fontsize=10.5, fontweight="bold", ha="center", va="center")
-    ax.text(0.19, SQRT3_2 * 0.13, "Tuff", fontsize=9.8, fontweight="bold", ha="center", va="center")
+    ax.text(0.19, SQRT3_2 * 0.13, "Lapilli-\nStone", fontsize=9.2, fontweight="bold", ha="center", va="center", linespacing=1.05)
     ax.text(0.50, SQRT3_2 * 0.15, "Lapilli Tuff", fontsize=10.0, fontweight="bold", ha="center", va="center")
-    ax.text(0.81, SQRT3_2 * 0.13, "Lapilli-\nStone", fontsize=9.2, fontweight="bold", ha="center", va="center", linespacing=1.05)
+    ax.text(0.81, SQRT3_2 * 0.13, "Tuff", fontsize=9.8, fontweight="bold", ha="center", va="center")
 
     if show_guides and ash_val is not None and lap_val is not None and blk_val is not None:
         total = ash_val + lap_val + blk_val
         if total > 0:
             an, ln, bn = ash_val / total, lap_val / total, blk_val / total
             ax.plot([0.5 * bn, 1.0 - 0.5 * bn], [SQRT3_2 * bn, SQRT3_2 * bn], color="#b22222", linewidth=1.5, zorder=4)
-            ax.plot([0.5 + 0.5 * ln, ln], [SQRT3_2 * (1.0 - ln), 0.0], color="#b22222", linewidth=1.5, zorder=4)
-            ax.plot([0.5 * (1.0 - an), 1.0 - an], [SQRT3_2 * (1.0 - an), 0.0], color="#b22222", linewidth=1.5, zorder=4)
+            ax.plot([0.5 + 0.5 * an, an], [SQRT3_2 * (1.0 - an), 0.0], color="#b22222", linewidth=1.5, zorder=4)
+            ax.plot([0.5 * (1.0 - ln), 1.0 - ln], [SQRT3_2 * (1.0 - ln), 0.0], color="#b22222", linewidth=1.5, zorder=4)
 
     ax.set_xlim(-0.18, 1.18)
     ax.set_ylim(-0.12, SQRT3_2 + 0.14)
@@ -977,9 +978,9 @@ with tab_piro:
         st.subheader("Input Persentase / Cacahan — Fisher & Schmincke (1984)")
         p1, p2, p3 = st.columns(3)
         with p1:
-            ash_cnt = st.number_input("Ash (< 2 mm)", min_value=0, value=0, step=1, key="piro_ash_cnt")
-        with p2:
             lap_cnt = st.number_input("Lapilli (2–64 mm)", min_value=0, value=0, step=1, key="piro_lap_cnt")
+        with p2:
+            ash_cnt = st.number_input("Ash (< 2 mm)", min_value=0, value=0, step=1, key="piro_ash_cnt")
         with p3:
             blk_cnt = st.number_input("Blocks & Bombs (> 64 mm)", min_value=0, value=0, step=1, key="piro_blk_cnt")
 
@@ -1001,8 +1002,8 @@ with tab_piro:
     render_calc_table(
         "Perhitungan Fisher & Schmincke (1984)",
         [
-            ("Ash (< 2 mm)", ash_cnt, ash_pct),
             ("Lapilli (2–64 mm)", lap_cnt, lap_pct),
+            ("Ash (< 2 mm)", ash_cnt, ash_pct),
             ("Blocks & Bombs (> 64 mm)", blk_cnt, blk_pct),
         ],
         total_piro,
@@ -1046,9 +1047,9 @@ with tab_piro:
             st.subheader("Rekap Data Piroklastik")
             df_piro = pd.DataFrame(
                 {
-                    "Fraksi": ["Ash (< 2 mm)", "Lapilli (2–64 mm)", "Blocks & Bombs (> 64 mm)"],
-                    "Cacahan": [ash_cnt, lap_cnt, blk_cnt],
-                    "Persentase (%)": [round(ash_pct, 2), round(lap_pct, 2), round(blk_pct, 2)],
+                    "Fraksi": ["Lapilli (2–64 mm)", "Ash (< 2 mm)", "Blocks & Bombs (> 64 mm)"],
+                    "Cacahan": [lap_cnt, ash_cnt, blk_cnt],
+                    "Persentase (%)": [round(lap_pct, 2), round(ash_pct, 2), round(blk_pct, 2)],
                 }
             )
             st.dataframe(df_piro, width="stretch", key="rock_piro_table")
