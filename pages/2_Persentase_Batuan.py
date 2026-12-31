@@ -101,6 +101,36 @@ ROCK_ALIASES = {
     "tephritic foidite": "gabro",
     "foidite": "gabro",
 }
+STRECKEISEN_PLAG_PICK = {
+    "Basalt/Andesite": {
+        "Albite": "Riolit",
+        "Oligoclase": "Dasit",
+        "Andesine": "Andesit",
+        "Labradorite": "Basal",
+        "Bytownite": "Basal primitif",
+        "Anorthite": "Gabro sangat basa",
+    },
+    "foid-bearing andesite/basalt": {
+        "Albite": "Trakit",
+        "Oligoclase": "Dasit",
+        "Andesine": "Andesit",
+        "Labradorite": "Basal",
+        "Bytownite": "Basal primitif",
+        "Anorthite": "Gabro sangat basa",
+    },
+    "Quartz latite": {
+        "Oligoclase": "Dasit",
+        "Andesine": "Dasit",
+    },
+    "Monzo-rhyolite": {
+        "Albite": "Riolit",
+        "Oligoclase": "Riolit",
+    },
+    "Syeno-rhyolite": {
+        "Albite": "Riolit",
+        "Oligoclase": "Riolit",
+    },
+}
 
 
 def fmt_id(val: float, decimals: int = 2) -> str:
@@ -829,21 +859,22 @@ with tab_beku:
         ]
         batuan_plag_str = ", ".join(batuan_plag_list) if batuan_plag_list else "-"
 
-        sumber_st = st.session_state.get("ig_streckeisen_source")
         nama_st = st.session_state.get("ig_streckeisen_rock")
-
         kesimpulan_batuan = batuan_plag_str
+
         if nama_st and nama_st != "Belum ada data (0)":
-            st_lower = nama_st.lower().strip()
-            mapped_st = ROCK_ALIASES.get(st_lower, st_lower)
-            matched = [
-                b for b in batuan_plag_list
-                if b.lower() in mapped_st or mapped_st in b.lower()
-            ]
-            if matched:
-                kesimpulan_batuan = f"{nama_st} ({', '.join(matched)})"
+            explicit_pick = STRECKEISEN_PLAG_PICK.get(nama_st, {}).get(plag_name)
+            if explicit_pick:
+                kesimpulan_batuan = explicit_pick
             else:
-                kesimpulan_batuan = f"{batuan_plag_str} — rujukan Streckeisen {sumber_st}: {nama_st}"
+                st_lower = nama_st.lower().strip()
+                mapped_st = ROCK_ALIASES.get(st_lower, st_lower)
+                matched = [
+                    b for b in batuan_plag_list
+                    if b.lower() in mapped_st or mapped_st in b.lower()
+                ]
+                if matched:
+                    kesimpulan_batuan = matched[0]
 
         sudut_teks = f"{ext_angle:g}"
         kalimat_ml = (
