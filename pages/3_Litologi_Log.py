@@ -1,3 +1,4 @@
+import io
 import textwrap
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
@@ -5,6 +6,25 @@ from matplotlib.patches import FancyBboxPatch, Polygon, Rectangle
 import numpy as np
 import pandas as pd
 import streamlit as st
+
+st.set_page_config(
+    page_title="Litologi Log / Composite — Project A6",
+    page_icon="🧱",
+    layout="wide",
+)
+
+st.title("🧱 Litologi Log / Stratigrafi Komposit")
+st.caption("Edit Header, Isi, dan Footer terpisah; pilih kertas A0–A4 serta unduh gabungan atau per bagian.")
+
+INCH_PER_CM = 1.0 / 2.54
+
+PAPER_SIZES_CM = {
+    "A0": (84.1, 118.9),
+    "A1": (59.4, 84.1),
+    "A2": (42.0, 59.4),
+    "A3": (29.7, 42.0),
+    "A4": (21.0, 29.7),
+}
 
 GRAIN_SCALE_COLS = [
     ("clay", 0.0, 1.0),
@@ -42,6 +62,7 @@ LITH_STYLE = {
     "Batupasir Kasar": {"color": "#cbb62d", "hatch": "oo", "grain": "c"},
     "Breksi / Konglomerat": {"color": "#b88b3a", "hatch": "xx", "grain": "pebb"},
     "Tuff": {"color": "#e8df9a", "hatch": "//", "grain": "vf"},
+    "Andesit": {"color": "#6c757d", "hatch": "++", "grain": "cobb"},
 }
 
 DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
@@ -51,63 +72,113 @@ DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
             "Top_m": 86.2,
             "Litologi": "Batupasir Sedang",
             "Grain": "m",
+            "Warna_Hex": "",
+            "Hatch": "",
             "Struktur": "",
             "Callout_Simbol": "",
             "Station": "STS 101",
-            "Notes": "Berdasarkan analisis petrografi batupasir sedang masuk Feldspathic Wackes (Pettijohn, 1975); kuarsa dan plagioklas.",
-            "Age": "",
-            "Unit": "",
+            "Notes": "Perselingan batupasir sedang; kuarsa dan plagioklas dominan.",
+            "Age": "Miosen Tengah",
+            "Unit": "Formasi Komposit",
         },
         {
             "Bottom_m": 86.2,
             "Top_m": 90.0,
             "Litologi": "Batupasir Halus",
             "Grain": "f",
+            "Warna_Hex": "",
+            "Hatch": "",
             "Struktur": "Laminasi",
             "Callout_Simbol": "",
             "Station": "STS 102",
-            "Notes": "Singkapan di jalan Desa Cipangeran; perselingan batupasir sedang dan halus, warna segar abu putih kehijauan.",
-            "Age": "",
-            "Unit": "",
+            "Notes": "Perselingan batupasir halus dan sedang; warna segar abu keputihan.",
+            "Age": "Miosen Tengah",
+            "Unit": "Formasi Komposit",
         },
         {
             "Bottom_m": 90.0,
             "Top_m": 94.0,
             "Litologi": "Batupasir Sedang",
             "Grain": "m",
+            "Warna_Hex": "",
+            "Hatch": "",
             "Struktur": "Parallel Lam",
             "Callout_Simbol": "A",
             "Station": "STS 100 / 36",
-            "Notes": "Sungai Ci Barengkok; perselingan batulempung, batupasir sedang, halus, dan kasar; tidak karbonatan, getas.",
-            "Age": "",
-            "Unit": "",
+            "Notes": "Perselingan batulempung dan batupasir; tidak karbonatan, getas.",
+            "Age": "Miosen Tengah",
+            "Unit": "Formasi Komposit",
         },
         {
             "Bottom_m": 94.0,
             "Top_m": 99.0,
             "Litologi": "Batulempung",
             "Grain": "clay",
+            "Warna_Hex": "",
+            "Hatch": "",
             "Struktur": "Masif",
             "Callout_Simbol": "",
             "Station": "STS 17 / 29",
-            "Notes": "Sungai Ci Lutung; perselingan batulempung dan batupasir kasar. Petrografi: Mudstone & Lithic Wackes.",
-            "Age": "",
-            "Unit": "",
+            "Notes": "Batulempung kompak berselingan batupasir kasar.",
+            "Age": "Miosen Tengah",
+            "Unit": "Formasi Komposit",
         },
         {
             "Bottom_m": 99.0,
             "Top_m": 106.0,
             "Litologi": "Batupasir Kasar",
             "Grain": "c",
+            "Warna_Hex": "",
+            "Hatch": "",
             "Struktur": "Cross-bed",
             "Callout_Simbol": "A",
             "Station": "STS 23",
-            "Notes": "Dekat Sungai Jati; perselingan batupasir sedang dan halus, warna lapuk coklat kekuningan, getas.",
-            "Age": "",
-            "Unit": "",
+            "Notes": "Batupasir kasar dengan perlapisan silang siur; lapuk coklat kekuningan.",
+            "Age": "Miosen Tengah",
+            "Unit": "Formasi Komposit",
         },
     ]
 )
+
+
+def get_paper_dims_cm(paper: str, orientation: str) -> tuple[float, float]:
+    w_cm, h_cm = PAPER_SIZES_CM[paper]
+    return (h_cm, w_cm) if orientation == "Landscape" else (w_cm, h_cm)
+
+
+def group_contiguous_spans(df: pd.DataFrame, col: str) -> list[tuple[float, float, str]]:
+    """Menggabungkan baris berurutan dengan nilai kolom sama (diabaikan jika kosong)."""
+    spans: list[tuple[float, float, str]] = []
+    cur_val: str | None = None
+    cur_y0: float | None = None
+    cur_y1: float | None = None
+
+    for _, r in df.iterrows():
+        b_m = float(r.get("Bottom_m", 0.0) or 0.0)
+        t_m = float(r.get("Top_m", b_m) or b_m)
+        if t_m <= b_m:
+            continue
+
+        val = str(r.get(col, "") or "").strip()
+        if not val:
+            if cur_val is not None and cur_y0 is not None and cur_y1 is not None:
+                spans.append((cur_y0, cur_y1, cur_val))
+                cur_val = cur_y0 = cur_y1 = None
+            continue
+
+        if cur_val == val and cur_y1 is not None and abs(b_m - cur_y1) <= 1e-6:
+            cur_y1 = t_m
+        else:
+            if cur_val is not None and cur_y0 is not None and cur_y1 is not None:
+                spans.append((cur_y0, cur_y1, cur_val))
+            cur_val = val
+            cur_y0 = b_m
+            cur_y1 = t_m
+
+    if cur_val is not None and cur_y0 is not None and cur_y1 is not None:
+        spans.append((cur_y0, cur_y1, cur_val))
+
+    return spans
 
 
 def _draw_callout_badge(ax, x_box: float, y_mid: float, symbol_code: str, y_min: float, y_max: float):
@@ -117,7 +188,6 @@ def _draw_callout_badge(ax, x_box: float, y_mid: float, symbol_code: str, y_min:
     box_h = min(span * 0.045, 1.35)
     y0 = y_mid - box_h * 0.5
 
-    # Garis putus-putus + panah dari track struktur ke kotak simbol
     ax.annotate(
         "",
         xy=(x_box - 0.04, y_mid),
@@ -138,7 +208,6 @@ def _draw_callout_badge(ax, x_box: float, y_mid: float, symbol_code: str, y_min:
     ax.add_patch(badge)
 
     if symbol_code.upper() == "A":
-        # Simbol segitiga berbingkai seperti pada referensi
         tri = Polygon(
             [
                 (x_box + 0.275, y0 + box_h * 0.82),
@@ -157,14 +226,57 @@ def _draw_callout_badge(ax, x_box: float, y_mid: float, symbol_code: str, y_min:
         ax.text(x_box + 0.275, y_mid, symbol_code, fontsize=7.0, fontweight="bold", ha="center", va="center", zorder=8)
 
 
-def render_strat_body_into_gridspec(
+def draw_header_panel(ax_hdr, header_cfg: dict, paper: str, orientation: str, scale_text: str, total_m: float):
+    ax_hdr.set_xlim(0, 100)
+    ax_hdr.set_ylim(0, 10)
+    ax_hdr.axis("off")
+    ax_hdr.add_patch(Rectangle((0.5, 0.5), 99, 9, fill=False, edgecolor="black", linewidth=1.6))
+    ax_hdr.plot([0.5, 99.5], [6.4, 6.4], color="black", linewidth=1.2)
+    ax_hdr.plot([72, 72], [0.5, 9.5], color="black", linewidth=1.1)
+
+    ax_hdr.text(2.0, 7.95, header_cfg["judul"], fontsize=12.5, fontweight="bold", va="center")
+    ax_hdr.text(
+        2.0,
+        3.45,
+        f"Lokasi   : {header_cfg['lokasi']}\n"
+        f"Koordinat: {header_cfg['koordinat']}\n"
+        f"Catatan  : {header_cfg['catatan']}",
+        fontsize=8.5,
+        va="center",
+        linespacing=1.35,
+    )
+    ax_hdr.text(
+        73.8,
+        5.0,
+        f"Kertas   : {paper} ({orientation})\n"
+        f"Skala    : {scale_text}\n"
+        f"Total    : {total_m:.2f} m\n"
+        f"Tanggal  : {header_cfg['tanggal']}\n"
+        f"Penyusun : {header_cfg['penyusun']}",
+        fontsize=8.2,
+        va="center",
+        linespacing=1.3,
+    )
+
+
+def draw_footer_panel(ax_ftr, footer_cfg: dict):
+    ax_ftr.set_xlim(0, 100)
+    ax_ftr.set_ylim(0, 10)
+    ax_ftr.axis("off")
+    ax_ftr.add_patch(Rectangle((0.5, 0.5), 99, 9, fill=False, edgecolor="black", linewidth=1.2))
+    ax_ftr.text(2.0, 6.3, f"Keterangan / Footer: {footer_cfg['catatan_footer']}", fontsize=8.5, va="center")
+    ax_ftr.text(2.0, 2.7, footer_cfg["kredit_footer"], fontsize=8.0, color="#444444", va="center")
+
+
+def render_strat_body_into_bbox(
     fig,
-    gs_slot,
+    bbox,
     df: pd.DataFrame,
     y_min: float,
     y_max: float,
     tick_step: float = 1.0,
     invert_y: bool = False,
+    notes_wrap_width: int = 88,
 ):
     sub_gs = GridSpec(
         2,
@@ -174,23 +286,20 @@ def render_strat_body_into_gridspec(
         width_ratios=[0.55, 0.85, 2.15, 0.95, 0.45, 4.35, 0.45, 0.55],
         hspace=0.0,
         wspace=0.0,
+        left=bbox.x0,
+        right=bbox.x1,
+        bottom=bbox.y0,
+        top=bbox.y1,
     )
-    # Pindahkan subplot ke dalam slot GridSpec induk
-    bbox = gs_slot.get_position(fig)
-    sub_gs.update(left=bbox.x0, right=bbox.x1, bottom=bbox.y0, top=bbox.y1)
 
-    # Header sub-skala grain size di atas track MUD / SAND / GRAVEL
     ax_grain_hdr = fig.add_subplot(sub_gs[0, 2])
     ax_grain_hdr.set_xlim(0, 11)
     ax_grain_hdr.set_ylim(0, 2.2)
-    ax_grain_hdr.spines["top"].set_visible(True)
-    ax_grain_hdr.spines["right"].set_visible(True)
-    ax_grain_hdr.spines["left"].set_visible(True)
-    ax_grain_hdr.spines["bottom"].set_linewidth(1.2)
     ax_grain_hdr.set_yticks([])
     ax_grain_hdr.set_xticks([])
+    for sp in ax_grain_hdr.spines.values():
+        sp.set_linewidth(1.1)
 
-    # Garis pemisah MUD | SAND | GRAVEL
     ax_grain_hdr.plot([2, 2], [1.0, 2.2], color="black", lw=1.0)
     ax_grain_hdr.plot([7, 7], [1.0, 2.2], color="black", lw=1.0)
     ax_grain_hdr.plot([0, 11], [1.0, 1.0], color="black", lw=1.0)
@@ -212,7 +321,6 @@ def render_strat_body_into_gridspec(
         (6, "AGE"),
         (7, "GEOLOGICAL\nUNIT"),
     ]
-    axes_tracks = {}
     for col_idx, title in titles:
         ax_t = fig.add_subplot(sub_gs[0, col_idx])
         ax_t.set_xlim(0, 1)
@@ -223,7 +331,6 @@ def render_strat_body_into_gridspec(
         for sp in ax_t.spines.values():
             sp.set_linewidth(1.1)
 
-    # Track utama (baris 1)
     ax_scale = fig.add_subplot(sub_gs[1, 0])
     ax_lith_bar = fig.add_subplot(sub_gs[1, 1])
     ax_grain = fig.add_subplot(sub_gs[1, 2])
@@ -243,14 +350,12 @@ def render_strat_body_into_gridspec(
         for sp in ax.spines.values():
             sp.set_linewidth(1.0)
 
-    # Tick skala meter di sebelah kiri
     ticks = np.arange(np.floor(y_min), np.ceil(y_max) + tick_step * 0.5, tick_step)
     ax_scale.set_xlim(0, 1)
     ax_scale.set_yticks(ticks)
     ax_scale.set_yticklabels([f"{int(t)}" if float(t).is_integer() else f"{t:.1f}" for t in ticks], fontsize=7.2)
     ax_scale.tick_params(axis="y", length=4, width=0.9, pad=2)
 
-    # Grid vertikal referensi ukuran butir
     ax_grain.set_xlim(0, 11)
     for _, x0, _ in GRAIN_SCALE_COLS:
         ax_grain.axvline(x0, color="#999999", lw=0.45, ls=":", zorder=1)
@@ -261,7 +366,6 @@ def render_strat_body_into_gridspec(
     ax_age.set_xlim(0, 1.0)
     ax_unit.set_xlim(0, 1.0)
 
-    # Plot setiap interval litologi
     for _, r in df.iterrows():
         b_m = float(r.get("Bottom_m", 0.0) or 0.0)
         t_m = float(r.get("Top_m", b_m) or b_m)
@@ -271,80 +375,321 @@ def render_strat_body_into_gridspec(
         lith_name = str(r.get("Litologi", "Batupasir Sedang"))
         style = LITH_STYLE.get(lith_name, LITH_STYLE["Batupasir Sedang"])
 
+        color = str(r.get("Warna_Hex") or "").strip() or style["color"]
+        hatch = str(r.get("Hatch") or "").strip()
+        if hatch == "":
+            hatch = style["hatch"]
+        elif hatch.lower() == "none":
+            hatch = ""
+
         grain_key = str(r.get("Grain", style["grain"])).strip().lower()
         gw = GRAIN_WIDTH_MAP.get(grain_key, 5.0)
 
-        # Kolom LITHOLOGY (strip penuh)
         ax_lith_bar.add_patch(
-            Rectangle((0, b_m), 1.0, thick, facecolor=style["color"], edgecolor="black", lw=0.7, hatch=style["hatch"], zorder=2)
+            Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.7, hatch=hatch, zorder=2)
         )
-        # Kolom Grain Size (lebar sesuai fraksi)
         ax_grain.add_patch(
-            Rectangle((0, b_m), gw, thick, facecolor=style["color"], edgecolor="black", lw=0.8, hatch=style["hatch"], zorder=2)
+            Rectangle((0, b_m), gw, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=hatch, zorder=2)
         )
         ax_grain.plot([0, 11], [t_m, t_m], color="black", lw=0.8, zorder=3)
 
-        # Track STRUCTURES / FOSSILS + callout simbol
+        y_mid = 0.5 * (b_m + t_m)
         struct_txt = str(r.get("Struktur", "") or "").strip()
         callout_code = str(r.get("Callout_Simbol", "") or "").strip()
-        y_mid = 0.5 * (b_m + t_m)
         if struct_txt:
             ax_struct.text(0.45, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
         _draw_callout_badge(ax_struct, x_box=1.25, y_mid=y_mid, symbol_code=callout_code, y_min=y_min, y_max=y_max)
 
-        # Track STATION CODE (vertikal)
         station_txt = str(r.get("Station", "") or "").strip()
         if station_txt:
             ax_station.plot([0, 1], [b_m, b_m], color="#777777", lw=0.6, ls=":")
             ax_station.text(0.5, y_mid, station_txt, fontsize=6.8, rotation=90, ha="center", va="center")
 
-        # Track NOTES (wrap paragraf rapi)
         notes_txt = str(r.get("Notes", "") or "").strip()
         ax_notes.add_patch(Rectangle((0, b_m), 10.0, thick, fill=False, edgecolor="#888888", lw=0.6))
         if notes_txt:
-            wrapped = "\n".join(textwrap.wrap(notes_txt, width=92))
+            wrapped = "\n".join(textwrap.wrap(notes_txt, width=notes_wrap_width))
             ax_notes.text(0.2, y_mid, wrapped, fontsize=6.7, ha="left", va="center", linespacing=1.25)
 
-        # Track AGE & GEOLOGICAL UNIT
-        age_txt = str(r.get("Age", "") or "").strip()
-        unit_txt = str(r.get("Unit", "") or "").strip()
-        if age_txt:
-            ax_age.text(0.5, y_mid, age_txt, fontsize=6.8, rotation=90, ha="center", va="center")
-        if unit_txt:
-            ax_unit.text(0.5, y_mid, unit_txt, fontsize=6.8, rotation=90, ha="center", va="center")
+    for col_name, ax_target, draw_divider in [
+        ("Age", ax_age, False),
+        ("Unit", ax_unit, True),
+    ]:
+        spans = group_contiguous_spans(df, col_name)
+        for y0, y1, text_val in spans:
+            y_mid = 0.5 * (y0 + y1)
+            if draw_divider:
+                ax_target.plot([0, 1], [y0, y0], color="#888888", lw=0.6, ls=":")
+            ax_target.text(
+                0.5,
+                y_mid,
+                text_val,
+                fontsize=7.2,
+                fontweight="bold",
+                rotation=90,
+                ha="center",
+                va="center",
+            )
 
-    axes_tracks["scale"] = ax_scale
-    return axes_tracks
+
+def fig_to_bytes(fig, fmt: str = "pdf", dpi: int = 300) -> bytes:
+    buf = io.BytesIO()
+    if fmt == "pdf":
+        fig.savefig(buf, format="pdf", facecolor="white")
+    else:
+        fig.savefig(buf, format="png", dpi=dpi, facecolor="white")
+    buf.seek(0)
+    return buf.getvalue()
 
 
-def build_body_only_figure(df: pd.DataFrame, width_in: float = 13.5, height_in: float = 16.0, invert_y: bool = False):
-    y_min = float(df["Bottom_m"].min()) if len(df) else 0.0
-    y_max = float(df["Top_m"].max()) if len(df) else 10.0
-    fig = plt.figure(figsize=(width_in, height_in), facecolor="white")
-    gs = GridSpec(1, 1, figure=fig, left=0.06, right=0.98, top=0.95, bottom=0.04)
-    render_strat_body_into_gridspec(fig, gs[0, 0], df=df, y_min=y_min, y_max=y_max, tick_step=1.0, invert_y=invert_y)
-    return fig
+# --- STATE INISIALISASI ---
+if "log_layers_df" not in st.session_state:
+    st.session_state["log_layers_df"] = DEFAULT_COMPOSITE_ROWS.copy()
 
+# --- PENGATURAN KERTAS & SKALA ---
+with st.container(border=True):
+    st.subheader("Pengaturan Kertas & Skala")
+    c1, c2, c3, c4, c5 = st.columns(5)
+    with c1:
+        paper_size = st.selectbox("Ukuran Kertas", options=["A0", "A1", "A2", "A3", "A4"], index=3, key="log_paper")
+    with c2:
+        orientation = st.radio("Orientasi", options=["Portrait", "Landscape"], horizontal=True, key="log_orient")
+    with c3:
+        invert_axis = st.checkbox("0 m di atas (Well Log)", value=False, key="log_invert_y")
+    with c4:
+        tick_step = st.number_input("Interval Skala (m)", min_value=0.5, max_value=25.0, value=1.0, step=0.5, key="log_tick")
+    with c5:
+        scale_mode = st.selectbox("Skala", options=["Otomatis Pas 1 Lembar", "Skala Terkunci"], key="log_scale_mode")
 
-# --- UI Bagian Isi ---
-st.subheader("Isi Kolom Stratigrafi (Format Referensi)")
-if "strat_body_df" not in st.session_state:
-    st.session_state["strat_body_df"] = DEFAULT_COMPOSITE_ROWS.copy()
+    fixed_ratio = 100
+    if scale_mode == "Skala Terkunci":
+        fixed_ratio = int(st.number_input("Rasio Skala (1 : N)", min_value=10, max_value=5000, value=100, step=10, key="log_ratio"))
 
-edited_body = st.data_editor(
-    st.session_state["strat_body_df"],
-    num_rows="dynamic",
-    use_container_width=True,
-    column_config={
-        "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(LITH_STYLE.keys())),
-        "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys())),
-        "Callout_Simbol": st.column_config.SelectboxColumn("Callout", options=["", "A", "B", "F", "S"]),
-    },
-    key="strat_body_editor",
+# --- EDIT TERPISAH: HEADER | ISI | FOOTER ---
+tab_hdr, tab_body, tab_ftr = st.tabs(["📝 Header", "🧱 Isi (Lapisan)", "🧾 Footer"])
+
+with tab_hdr:
+    h1, h2 = st.columns(2)
+    with h1:
+        hdr_judul = st.text_input("Judul Log", value="Kolom Stratigrafi Komposit — Gunung Manglayang", key="log_hdr_judul")
+        hdr_lokasi = st.text_input("Lokasi", value="Sindangsari / Sukasari, Sumedang & Bandung", key="log_hdr_lokasi")
+        hdr_koordinat = st.text_input("Koordinat / Datum", value="WGS 1984 UTM Zone 48S", key="log_hdr_coord")
+    with h2:
+        hdr_penyusun = st.text_input("Penyusun / Tim", value="Kelompok A6 TIMD 2025 — Irfan HMG 23", key="log_hdr_author")
+        hdr_tanggal = st.text_input("Tanggal", value="2027-01-01", key="log_hdr_date")
+        hdr_catatan = st.text_input("Catatan Header", value="Rekonstruksi urutan satuan lapangan", key="log_hdr_notes")
+
+with tab_body:
+    up_csv = st.file_uploader("Unggah CSV lapisan (opsional)", type=["csv"], key="log_csv_up")
+    if up_csv is not None:
+        st.session_state["log_layers_df"] = pd.read_csv(up_csv)
+
+    edited_df = st.data_editor(
+        st.session_state["log_layers_df"],
+        num_rows="dynamic",
+        use_container_width=True,
+        column_config={
+            "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(LITH_STYLE.keys()), required=True),
+            "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys()), required=True),
+            "Callout_Simbol": st.column_config.SelectboxColumn("Callout", options=["", "A", "B", "F", "S"]),
+        },
+        key="log_layers_editor",
+    )
+    st.session_state["log_layers_df"] = edited_df
+
+with tab_ftr:
+    f1, f2 = st.columns(2)
+    with f1:
+        ftr_catatan = st.text_input(
+            "Catatan / Legenda Footer",
+            value="Lebar blok mengikuti skala Wentworth; cetak skala 100% (Actual Size).",
+            key="log_ftr_notes",
+        )
+    with f2:
+        ftr_kredit = st.text_input(
+            "Kredit Footer",
+            value="App ini dibuat Oleh Kelompok A6 TIMD 2025 - Modify & ditambahkan by Irfan HMG 23",
+            key="log_ftr_credit",
+        )
+
+header_payload = {
+    "judul": hdr_judul,
+    "lokasi": hdr_lokasi,
+    "koordinat": hdr_koordinat,
+    "penyusun": hdr_penyusun,
+    "tanggal": hdr_tanggal,
+    "catatan": hdr_catatan,
+}
+footer_payload = {
+    "catatan_footer": ftr_catatan,
+    "kredit_footer": ftr_kredit,
+}
+
+# --- HITUNG RENTANG & SKALA ---
+valid_df = edited_df.copy()
+if len(valid_df) > 0:
+    y_min = float(pd.to_numeric(valid_df["Bottom_m"], errors="coerce").min())
+    y_max = float(pd.to_numeric(valid_df["Top_m"], errors="coerce").max())
+    if np.isnan(y_min) or np.isnan(y_max) or y_max <= y_min:
+        y_min, y_max = 0.0, 10.0
+else:
+    y_min, y_max = 0.0, 10.0
+
+total_m = max(y_max - y_min, 0.1)
+w_cm, h_cm = get_paper_dims_cm(paper_size, orientation)
+usable_h_cm = max(h_cm * 0.68, 5.0)
+
+if scale_mode == "Otomatis Pas 1 Lembar":
+    eff_ratio = (total_m * 100.0) / usable_h_cm
+    scale_text = f"1 : {eff_ratio:,.0f}".replace(",", ".")
+else:
+    eff_ratio = float(fixed_ratio)
+    scale_text = f"1 : {fixed_ratio:,.0f}".replace(",", ".")
+    capacity_m = (usable_h_cm * eff_ratio) / 100.0
+    if total_m > capacity_m:
+        st.warning(
+            f"Total ketebalan {total_m:.2f} m melebihi kapasitas 1 lembar {paper_size} "
+            f"({capacity_m:.2f} m) pada skala {scale_text}."
+        )
+
+notes_wrap = {"A0": 135, "A1": 115, "A2": 98, "A3": 82, "A4": 64}[paper_size]
+
+# --- BUILD FIGURE GABUNGAN ---
+fig_merged = plt.figure(figsize=(w_cm * INCH_PER_CM, h_cm * INCH_PER_CM), facecolor="white")
+gs_m = GridSpec(3, 1, figure=fig_merged, height_ratios=[1.2, 7.8, 1.0], hspace=0.06, left=0.05, right=0.98, top=0.97, bottom=0.03)
+ax_h = fig_merged.add_subplot(gs_m[0, 0])
+draw_header_panel(ax_h, header_payload, paper_size, orientation, scale_text, total_m)
+fig_merged.canvas.draw()
+render_strat_body_into_bbox(
+    fig_merged,
+    gs_m[1, 0].get_position(fig_merged),
+    df=valid_df,
+    y_min=y_min,
+    y_max=y_max,
+    tick_step=float(tick_step),
+    invert_y=invert_axis,
+    notes_wrap_width=notes_wrap,
 )
-st.session_state["strat_body_df"] = edited_body
+ax_f = fig_merged.add_subplot(gs_m[2, 0])
+draw_footer_panel(ax_f, footer_payload)
 
-invert_axis = st.checkbox("Balik sumbu (0 m di atas untuk log pemboran)", value=False, key="strat_invert_y")
-fig_body = build_body_only_figure(edited_body, invert_y=invert_axis)
-st.pyplot(fig_body, use_container_width=True)
-plt.close(fig_body)
+# --- BUILD FIGURE TERPISAH ---
+fig_hdr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, (h_cm * 0.14) * INCH_PER_CM), facecolor="white")
+draw_header_panel(fig_hdr_only.add_axes([0.02, 0.05, 0.96, 0.90]), header_payload, paper_size, orientation, scale_text, total_m)
+
+fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, (h_cm * 0.72) * INCH_PER_CM), facecolor="white")
+render_strat_body_into_bbox(
+    fig_body_only,
+    fig_body_only.add_axes([0.05, 0.03, 0.93, 0.94]).get_position(fig_body_only),
+    df=valid_df,
+    y_min=y_min,
+    y_max=y_max,
+    tick_step=float(tick_step),
+    invert_y=invert_axis,
+    notes_wrap_width=notes_wrap,
+)
+
+fig_ftr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, (h_cm * 0.12) * INCH_PER_CM), facecolor="white")
+draw_footer_panel(fig_ftr_only.add_axes([0.02, 0.05, 0.96, 0.90]), footer_payload)
+
+# --- PRATINJAU & UNDUHAN ---
+with st.container(border=True):
+    st.subheader("Pratinjau & Unduhan")
+    export_mode = st.radio(
+        "Mode Unduhan",
+        options=["Gabung 1 Lembar (Header + Isi + Footer)", "Pisah per Bagian (Header / Isi / Footer)"],
+        horizontal=True,
+        key="log_export_mode",
+    )
+
+    is_vector_only = paper_size in ("A0", "A1")
+    if is_vector_only:
+        st.caption(f"Ukuran **{paper_size}** otomatis diekspor sebagai **PDF vektor** agar skala cetak presisi.")
+
+    st.download_button(
+        "Unduh Data Lapisan (CSV)",
+        data=valid_df.to_csv(index=False).encode("utf-8"),
+        file_name="litologi_log_layers.csv",
+        mime="text/csv",
+        key="log_dl_csv",
+    )
+
+    if export_mode == "Gabung 1 Lembar (Header + Isi + Footer)":
+        st.pyplot(fig_merged, use_container_width=True)
+        d1, d2 = st.columns(2)
+        with d1:
+            st.download_button(
+                f"Unduh {paper_size} Gabungan (PDF)",
+                data=fig_to_bytes(fig_merged, "pdf"),
+                file_name=f"litologi_log_{paper_size}_merged.pdf",
+                mime="application/pdf",
+                key="dl_merged_pdf",
+            )
+        with d2:
+            if not is_vector_only:
+                st.download_button(
+                    f"Unduh {paper_size} Gabungan (PNG 300 DPI)",
+                    data=fig_to_bytes(fig_merged, "png", dpi=300),
+                    file_name=f"litologi_log_{paper_size}_merged.png",
+                    mime="image/png",
+                    key="dl_merged_png",
+                )
+    else:
+        c_h, c_b, c_f = st.columns(3)
+        with c_h:
+            st.markdown("**Header**")
+            st.pyplot(fig_hdr_only, use_container_width=True)
+            st.download_button(
+                "Unduh Header (PDF)",
+                data=fig_to_bytes(fig_hdr_only, "pdf"),
+                file_name=f"header_{paper_size}.pdf",
+                mime="application/pdf",
+                key="dl_hdr_pdf",
+            )
+            if not is_vector_only:
+                st.download_button(
+                    "Unduh Header (PNG)",
+                    data=fig_to_bytes(fig_hdr_only, "png", dpi=300),
+                    file_name=f"header_{paper_size}.png",
+                    mime="image/png",
+                    key="dl_hdr_png",
+                )
+        with c_b:
+            st.markdown("**Isi (Kolom Stratigrafi)**")
+            st.pyplot(fig_body_only, use_container_width=True)
+            st.download_button(
+                "Unduh Isi (PDF)",
+                data=fig_to_bytes(fig_body_only, "pdf"),
+                file_name=f"isi_log_{paper_size}.pdf",
+                mime="application/pdf",
+                key="dl_body_pdf",
+            )
+            if not is_vector_only:
+                st.download_button(
+                    "Unduh Isi (PNG)",
+                    data=fig_to_bytes(fig_body_only, "png", dpi=300),
+                    file_name=f"isi_log_{paper_size}.png",
+                    mime="image/png",
+                    key="dl_body_png",
+                )
+        with c_f:
+            st.markdown("**Footer**")
+            st.pyplot(fig_ftr_only, use_container_width=True)
+            st.download_button(
+                "Unduh Footer (PDF)",
+                data=fig_to_bytes(fig_ftr_only, "pdf"),
+                file_name=f"footer_{paper_size}.pdf",
+                mime="application/pdf",
+                key="dl_ftr_pdf",
+            )
+            if not is_vector_only:
+                st.download_button(
+                    "Unduh Footer (PNG)",
+                    data=fig_to_bytes(fig_ftr_only, "png", dpi=300),
+                    file_name=f"footer_{paper_size}.png",
+                    mime="image/png",
+                    key="dl_ftr_png",
+                )
+
+for _f in (fig_merged, fig_hdr_only, fig_body_only, fig_ftr_only):
+    plt.close(_f)
