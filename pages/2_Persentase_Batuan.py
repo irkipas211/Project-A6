@@ -207,11 +207,11 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
 st.subheader("Input Jumlah Titik / Cacahan (Q, A, P)")
 c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
 with c1:
-    q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=2, step=1, key="rock_q_cnt")
+    q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
 with c2:
-    a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=4, step=1, key="rock_a_cnt")
+    a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_a_cnt")
 with c3:
-    p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=58, step=1, key="rock_p_cnt")
+    p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_p_cnt")
 with c4:
     sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
     klasifikasi_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_klas_custom")
@@ -223,14 +223,18 @@ with opt2:
     point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_point_color")
 
 total_cnt = q_cnt + a_cnt + p_cnt
-if total_cnt <= 0:
-    st.warning("Total Q + A + P harus lebih dari 0.")
-    st.stop()
+has_data = total_cnt > 0
 
-q_pct = (q_cnt / total_cnt) * 100.0
-a_pct = (a_cnt / total_cnt) * 100.0
-p_pct = (p_cnt / total_cnt) * 100.0
-klasifikasi_hasil = klasifikasi_custom.strip() or classify_qap_volcanic(q_pct, a_pct, p_pct)
+if has_data:
+    q_pct = (q_cnt / total_cnt) * 100.0
+    a_pct = (a_cnt / total_cnt) * 100.0
+    p_pct = (p_cnt / total_cnt) * 100.0
+    klasifikasi_hasil = klasifikasi_custom.strip() or classify_qap_volcanic(q_pct, a_pct, p_pct)
+else:
+    q_pct = 0.0
+    a_pct = 0.0
+    p_pct = 0.0
+    klasifikasi_hasil = klasifikasi_custom.strip() or "Belum ada data (0)"
 
 # Tabel Perhitungan bergaya rujukan
 st.markdown(
@@ -291,12 +295,13 @@ rows = [
 
 body_rows = ""
 for label, cnt, pct in rows:
+    pct_text = f"{fmt_id(pct)} %" if has_data else "0,00 %"
     body_rows += (
         f"<tr>"
         f"<td class='qap-label'>{label}</td>"
         f"<td class='qap-calc'>"
         f"<span class='qap-frac'><span class='qap-num'>{cnt}</span><span class='qap-den'>{total_cnt}</span></span>"
-        f"&times; 100% = {fmt_id(pct)} %"
+        f"&times; 100% = {pct_text}"
         f"</td>"
         f"</tr>"
     )
@@ -314,12 +319,19 @@ col_plot, col_meta = st.columns([1.4, 0.8])
 
 with col_plot:
     fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
-    draw_qapf_base(ax, show_guides=show_guides, q_val=q_pct, af_val=a_pct, p_val=p_pct)
+    draw_qapf_base(
+        ax,
+        show_guides=show_guides and has_data,
+        q_val=q_pct if has_data else None,
+        af_val=a_pct if has_data else None,
+        p_val=p_pct if has_data else None,
+    )
 
-    px, py = qapf_to_xy(q_pct, a_pct, p_pct)
-    ax.scatter([px], [py], s=260, color=point_color, edgecolors="none", zorder=6)
-    if sample_label.strip():
-        ax.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+    if has_data:
+        px, py = qapf_to_xy(q_pct, a_pct, p_pct)
+        ax.scatter([px], [py], s=260, color=point_color, edgecolors="none", zorder=6)
+        if sample_label.strip():
+            ax.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
 
     plt.tight_layout()
     st.pyplot(fig)
