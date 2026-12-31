@@ -61,13 +61,18 @@ def qap_to_xy(q_pct: float, a_pct: float, p_pct: float):
     return pn + 0.5 * qn, SQRT3_2 * qn
 
 
-def apf_to_xy(a_pct: float, p_pct: float, f_pct: float):
+def apf_to_xy(a_pct: float, p_pct: float, f_pct: float, flip_vertical: bool = False):
     total = a_pct + p_pct + f_pct
     if total <= 0:
-        return 0.5, -SQRT3_2 / 3.0
+        y0 = -SQRT3_2 / 3.0
+        return 0.5, (-SQRT3_2 - y0) if flip_vertical else y0
     fn = f_pct / total
     pn = p_pct / total
-    return pn + 0.5 * fn, -SQRT3_2 * fn
+    x = pn + 0.5 * fn
+    y = -SQRT3_2 * fn
+    if flip_vertical:
+        y = -SQRT3_2 - y
+    return x, y
 
 
 def _ratio_line_x(r: float, q_frac: float) -> float:
@@ -162,7 +167,6 @@ def draw_streckeisen_volcanic(
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
 
-    # Highlight bidang terpilih (tidak ada jika Default)
     qap_polygons = {
         "K-feldspar rhyolite": (
             [0.5 * 0.20, _ratio_line_x(0.10, 0.20), _ratio_line_x(0.10, 0.60), 0.5 * 0.60],
@@ -293,24 +297,51 @@ def draw_streckeisen_volcanic(
     ax.axis("off")
 
 
-def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None, p_val=None, f_val=None):
-    ax.plot([0.0, 1.0, 0.5, 0.0], [0.0, 0.0, -SQRT3_2, 0.0], color="black", linewidth=1.8, zorder=3)
+def draw_apf_lower(
+    ax,
+    selected_field: str,
+    show_guides: bool = True,
+    a_val=None,
+    p_val=None,
+    f_val=None,
+    flip_vertical: bool = False,
+):
+    def fy(y: float) -> float:
+        return (-SQRT3_2 - y) if flip_vertical else y
+
+    def fpoly(xs, ys):
+        return xs, [fy(v) for v in ys]
+
+    ax.plot([0.0, 1.0, 0.5, 0.0], [fy(0.0), fy(0.0), fy(-SQRT3_2), fy(0.0)], color="black", linewidth=1.8, zorder=3)
 
     for f_frac, lw in [(0.10, 1.3), (0.60, 1.4), (0.90, 1.3)]:
+        y_line = fy(-SQRT3_2 * f_frac)
         ax.plot(
             [_apf_edge_x(f_frac, "left"), _apf_edge_x(f_frac, "right")],
-            [-SQRT3_2 * f_frac, -SQRT3_2 * f_frac],
+            [y_line, y_line],
             color="black",
             linewidth=lw,
             zorder=2,
         )
 
     for r in [0.10, 0.35, 0.65]:
-        ax.plot([r, _apf_line_x(r, 0.10)], [0.0, -SQRT3_2 * 0.10], color="black", linewidth=1.2, zorder=2)
+        ax.plot([r, _apf_line_x(r, 0.10)], [fy(0.0), fy(-SQRT3_2 * 0.10)], color="black", linewidth=1.2, zorder=2)
 
-    ax.plot([_apf_line_x(0.10, 0.10), _apf_line_x(0.10, 0.60)], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.60], color="black", linewidth=1.3, zorder=2)
-    ax.plot([_apf_line_x(0.90, 0.10), _apf_line_x(0.90, 0.60)], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.60], color="black", linewidth=1.3, zorder=2)
-    ax.plot([0.50, 0.50], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.90], color="black", linewidth=1.3, zorder=2)
+    ax.plot(
+        [_apf_line_x(0.10, 0.10), _apf_line_x(0.10, 0.60)],
+        [fy(-SQRT3_2 * 0.10), fy(-SQRT3_2 * 0.60)],
+        color="black",
+        linewidth=1.3,
+        zorder=2,
+    )
+    ax.plot(
+        [_apf_line_x(0.90, 0.10), _apf_line_x(0.90, 0.60)],
+        [fy(-SQRT3_2 * 0.10), fy(-SQRT3_2 * 0.60)],
+        color="black",
+        linewidth=1.3,
+        zorder=2,
+    )
+    ax.plot([0.50, 0.50], [fy(-SQRT3_2 * 0.10), fy(-SQRT3_2 * 0.90)], color="black", linewidth=1.3, zorder=2)
 
     polygons = {
         "foid-bearing alkali trachyte": (
@@ -360,34 +391,41 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
     }
     if selected_field in polygons:
         px_poly, py_poly = polygons[selected_field]
-        ax.fill(px_poly, py_poly, color="#4cc9f0", alpha=0.50, zorder=1)
+        px_f, py_f = fpoly(px_poly, py_poly)
+        ax.fill(px_f, py_f, color="#4cc9f0", alpha=0.50, zorder=1)
+
+    tick_dir = -1.0 if flip_vertical else 1.0
+    va_base = "top" if flip_vertical else "bottom"
 
     for t in range(0, 110, 10):
         f = t / 100.0
-        xl, yl = _apf_edge_x(f, "left"), -SQRT3_2 * f
+        xl, yl = _apf_edge_x(f, "left"), fy(-SQRT3_2 * f)
         ax.plot([xl, xl - 0.010], [yl, yl], color="black", linewidth=1.0, zorder=3)
         ax.text(xl - 0.018, yl, f"{t}", fontsize=8.5, fontweight="bold", ha="right", va="center")
 
-        xr, yr = _apf_edge_x(f, "right"), -SQRT3_2 * f
+        xr, yr = _apf_edge_x(f, "right"), fy(-SQRT3_2 * f)
         ax.plot([xr, xr + 0.010], [yr, yr], color="black", linewidth=1.0, zorder=3)
         ax.text(xr + 0.018, yr, f"{t}", fontsize=8.5, fontweight="bold", ha="left", va="center")
 
         xb = f
-        ax.plot([xb, xb], [0.0, 0.012], color="black", linewidth=1.0, zorder=3)
-        ax.text(xb, 0.022, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va="bottom")
+        ax.plot([xb, xb], [fy(0.0), fy(0.0) + 0.012 * tick_dir], color="black", linewidth=1.0, zorder=3)
+        ax.text(xb, fy(0.0) + 0.022 * tick_dir, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va=va_base)
 
-    ax.text(-0.04, 0.075, "alkali\nfeldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
-    ax.text(1.04, 0.075, "plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
-    ax.text(0.50, -SQRT3_2 - 0.036, "foid minerals", fontsize=10.5, fontweight="bold", ha="center", va="top")
+    # Label sudut
+    ax.text(-0.04, fy(0.075), "alkali\nfeldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
+    ax.text(1.04, fy(0.075), "plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
+    ax.text(0.50, fy(-SQRT3_2) - 0.036 * tick_dir, "foid minerals", fontsize=10.5, fontweight="bold", ha="center", va="bottom" if flip_vertical else "top")
 
-    ax.text(0.225, -SQRT3_2 * 0.048, "foid-bearing\ntrachyte", fontsize=7.4, ha="center", va="center", linespacing=1.05)
-    ax.text(0.500, -SQRT3_2 * 0.048, "foid-bearing\nlatite", fontsize=7.4, ha="center", va="center", linespacing=1.05)
-    ax.text(0.835, -SQRT3_2 * 0.048, "foid-bearing\nandesite/basalt", fontsize=6.6, ha="center", va="center", linespacing=1.05)
+    # Label zona F = 0..10%
+    ax.text(0.225, fy(-SQRT3_2 * 0.048), "foid-bearing\ntrachyte", fontsize=7.4, ha="center", va="center", linespacing=1.05)
+    ax.text(0.500, fy(-SQRT3_2 * 0.048), "foid-bearing\nlatite", fontsize=7.4, ha="center", va="center", linespacing=1.05)
+    ax.text(0.835, fy(-SQRT3_2 * 0.048), "foid-bearing\nandesite/basalt", fontsize=6.6, ha="center", va="center", linespacing=1.05)
 
+    # Leader ke foid-bearing alkali trachyte
     ax.annotate(
         "foid-bearing\nalkali trachyte",
-        xy=(0.055, -SQRT3_2 * 0.050),
-        xytext=(-0.08, -SQRT3_2 * 0.16),
+        xy=(0.055, fy(-SQRT3_2 * 0.050)),
+        xytext=(-0.08, fy(-SQRT3_2 * 0.16)),
         fontsize=6.8,
         fontweight="bold",
         ha="right",
@@ -397,25 +435,29 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
         zorder=5,
     )
 
-    ax.text(0.205, -SQRT3_2 * 0.35, "phonolite", fontsize=8.6, ha="center", va="center", rotation=-60)
-    ax.text(0.375, -SQRT3_2 * 0.30, "tephritic\nphonolite", fontsize=9.0, ha="center", va="center")
-    ax.text(0.640, -SQRT3_2 * 0.30, "phonolitic\ntephrite", fontsize=9.0, ha="center", va="center")
-    ax.text(0.815, -SQRT3_2 * 0.32, "tephrite, basanite", fontsize=8.4, ha="center", va="center", rotation=60)
+    # Label zona tengah (F = 10..60%)
+    rot_l = 60 if flip_vertical else -60
+    rot_r = -60 if flip_vertical else 60
+    ax.text(0.205, fy(-SQRT3_2 * 0.35), "phonolite", fontsize=8.6, ha="center", va="center", rotation=rot_l)
+    ax.text(0.375, fy(-SQRT3_2 * 0.30), "tephritic\nphonolite", fontsize=9.0, ha="center", va="center")
+    ax.text(0.640, fy(-SQRT3_2 * 0.30), "phonolitic\ntephrite", fontsize=9.0, ha="center", va="center")
+    ax.text(0.815, fy(-SQRT3_2 * 0.32), "tephrite, basanite", fontsize=8.4, ha="center", va="center", rotation=rot_r)
 
-    ax.text(0.415, -SQRT3_2 * 0.72, "phonolitic\nfoidite", fontsize=8.2, ha="center", va="center")
-    ax.text(0.585, -SQRT3_2 * 0.72, "tephritic\nfoidite", fontsize=8.2, ha="center", va="center")
-    ax.text(0.50, -SQRT3_2 * 0.935, "foidite", fontsize=7.6, ha="center", va="center")
+    # Label zona bawah (F = 60..90% dan >90%)
+    ax.text(0.415, fy(-SQRT3_2 * 0.72), "phonolitic\nfoidite", fontsize=8.2, ha="center", va="center")
+    ax.text(0.585, fy(-SQRT3_2 * 0.72), "tephritic\nfoidite", fontsize=8.2, ha="center", va="center")
+    ax.text(0.50, fy(-SQRT3_2 * 0.935), "foidite", fontsize=7.6, ha="center", va="center")
 
     if show_guides and a_val is not None and p_val is not None and f_val is not None:
         total = a_val + p_val + f_val
         if total > 0:
             an, pn, fn = a_val / total, p_val / total, f_val / total
-            ax.plot([0.5 * fn, 1.0 - 0.5 * fn], [-SQRT3_2 * fn, -SQRT3_2 * fn], color="#b22222", linewidth=1.6, zorder=4)
-            ax.plot([0.5 + 0.5 * pn, pn], [-SQRT3_2 * (1.0 - pn), 0.0], color="#b22222", linewidth=1.6, zorder=4)
-            ax.plot([0.5 * (1.0 - an), 1.0 - an], [-SQRT3_2 * (1.0 - an), 0.0], color="#b22222", linewidth=1.6, zorder=4)
+            ax.plot([0.5 * fn, 1.0 - 0.5 * fn], [fy(-SQRT3_2 * fn), fy(-SQRT3_2 * fn)], color="#b22222", linewidth=1.6, zorder=4)
+            ax.plot([0.5 + 0.5 * pn, pn], [fy(-SQRT3_2 * (1.0 - pn)), fy(0.0)], color="#b22222", linewidth=1.6, zorder=4)
+            ax.plot([0.5 * (1.0 - an), 1.0 - an], [fy(-SQRT3_2 * (1.0 - an)), fy(0.0)], color="#b22222", linewidth=1.6, zorder=4)
 
     ax.set_xlim(-0.28, 1.26)
-    ax.set_ylim(-SQRT3_2 - 0.11, 0.14)
+    ax.set_ylim(-SQRT3_2 - 0.14, 0.14)
     ax.set_aspect("equal")
     ax.axis("off")
 
@@ -602,12 +644,14 @@ else:
         with c4:
             field_override = st.selectbox("Highlight Bidang A-P-F", options=APF_FIELD_OPTIONS, key="rock_apf_field_select")
 
-        o1, o2, o3 = st.columns([1, 1, 1.2])
+        o1, o2, o3, o4 = st.columns([1, 1, 1, 1.2])
         with o1:
             show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_apf_show_guides")
         with o2:
-            point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_apf_point_color")
+            flip_apf = st.checkbox("Balik posisi segitiga (runcing di atas)", value=False, key="rock_apf_flip_vertical")
         with o3:
+            point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_apf_point_color")
+        with o4:
             klas_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_apf_klas_custom")
 
     total_apf = a_cnt + p_cnt + f_cnt
@@ -646,12 +690,15 @@ else:
                 a_val=a_pct if has_apf else None,
                 p_val=p_pct if has_apf else None,
                 f_val=f_pct if has_apf else None,
+                flip_vertical=flip_apf,
             )
             if has_apf:
-                fx, fy = apf_to_xy(a_pct, p_pct, f_pct)
+                fx, fy = apf_to_xy(a_pct, p_pct, f_pct, flip_vertical=flip_apf)
                 ax_low.scatter([fx], [fy], s=240, color=point_color, edgecolors="none", zorder=6)
                 if sample_label.strip():
-                    ax_low.text(fx, fy - 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="top", zorder=7)
+                    dy = 0.032 if flip_apf else -0.032
+                    va_lbl = "bottom" if flip_apf else "top"
+                    ax_low.text(fx, fy + dy, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va=va_lbl, zorder=7)
 
             plt.tight_layout()
             st.pyplot(fig_low)
