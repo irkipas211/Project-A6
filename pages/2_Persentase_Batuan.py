@@ -53,7 +53,10 @@ ML_AN_PTS = np.array(
     dtype=float,
 )
 ML_EXT_PTS = np.array(
-    [20.0, 16.0, 12.0, 6.0, 0.0, 6.5, 12.5, 17.5, 21.5, 25.0, 28.0, 31.0, 34.0, 37.0, 39.5, 42.5, 45.0, 48.0, 51.5, 56.5, 63.0, 70.0],
+    [
+        20.0, 16.0, 12.0, 6.0, 0.0, 6.5, 12.5, 17.5, 21.5, 25.0, 28.0,
+        31.0, 34.0, 37.0, 39.5, 42.5, 45.0, 48.0, 51.5, 56.5, 63.0, 70.0,
+    ],
     dtype=float,
 )
 PLAG_SERIES = [
@@ -64,6 +67,14 @@ PLAG_SERIES = [
     (70, 90, "Bytownite"),
     (90, 100, "Anorthite"),
 ]
+PLAG_ROCK_MAP = {
+    "Albite": "Granit, Riolit, Sienit, Trakit, Pegmatit",
+    "Oligoclase": "Granit, Granodiorit, Riolit, Dasit",
+    "Andesine": "Diorit, Andesit, Dasit, Monzonit",
+    "Labradorite": "Gabro, Basal, Diabas, Andesit Basaltik, Anortosit",
+    "Bytownite": "Gabro olivin, Norit, Basal primitif, Anortosit",
+    "Anorthite": "Troktolit, Gabro sangat basa, Meteorit akondrit",
+}
 
 
 def fmt_id(val: float, decimals: int = 2) -> str:
@@ -462,10 +473,10 @@ def draw_michel_levy(ax, ext_angle: float | None = None, branch: str = "Kanan (�
     ax.set_xticklabels(["0", "10", "30", "50", "70", "90", "An 100"], fontsize=8.5, fontweight="bold")
     ax.set_yticks([10, 20, 30, 40, 50, 60])
     ax.set_yticklabels(["10", "20", "30", "40", "50", "60"], fontsize=8.5, fontweight="bold")
-    ax.tick_params(axis="both", length=0, pad=5)
+    ax.tick_params(axis="both", length=0, pad=3)
 
-    y_top_box = -6.0
-    y_bot_box = -13.5
+    y_top_box = -3.8
+    y_bot_box = -10.5
     for x0, x1, label in PLAG_SERIES:
         ax.plot([x0, x0], [y_top_box, y_bot_box], color="black", linewidth=1.0, clip_on=False)
         ax.text((x0 + x1) / 2.0, (y_top_box + y_bot_box) / 2.0, label, fontsize=8.2, ha="center", va="center", clip_on=False)
@@ -603,6 +614,8 @@ with tab_beku:
         klas_hasil = klas_custom.strip() or (classify_streckeisen_volcanic(q_pct, a_pct, p_pct) if has_qap else "Belum ada data (0)")
         if has_qap:
             st.session_state["ig_qapf"] = klas_hasil
+            st.session_state["ig_streckeisen_source"] = "QAPF (segitiga atas)"
+            st.session_state["ig_streckeisen_rock"] = klas_hasil
 
         if qap_field_override == "Tidak ada (Default)":
             active_qap_field = "Tidak ada (Default)"
@@ -695,6 +708,8 @@ with tab_beku:
         )
         if has_apf:
             st.session_state["ig_apf"] = klas_apf
+            st.session_state["ig_streckeisen_source"] = "A-P-F (segitiga bawah)"
+            st.session_state["ig_streckeisen_rock"] = klas_apf
 
         render_calc_table(
             "Perhitungan A-P-F",
@@ -747,7 +762,7 @@ with tab_beku:
             st.subheader("Input Michel-Lévy (Kembaran Albite)")
             m1, m2 = st.columns([1, 1.4])
             with m1:
-                ext_angle = st.number_input("Sudut Pemadaman Maksimum (°)", min_value=0.0, max_value=70.0, value=25.0, step=0.5, key="ml_ext_angle")
+                ext_angle = st.number_input("Sudut Pemadaman Maksimum (°)", min_value=0.0, max_value=70.0, value=24.0, step=0.5, key="ml_ext_angle")
             with m2:
                 ml_branch = st.radio(
                     "Jika sudut 0°–20° (dua kemungkinan kurva):",
@@ -766,7 +781,7 @@ with tab_beku:
             with col_plot:
                 fig_ml, ax_ml = plt.subplots(figsize=(9.5, 5.8), facecolor="white")
                 draw_michel_levy(ax_ml, ext_angle=ext_angle, branch=ml_branch)
-                plt.subplots_adjust(bottom=0.20)
+                plt.subplots_adjust(bottom=0.16)
                 st.pyplot(fig_ml)
 
                 buf_ml = io.BytesIO()
@@ -780,6 +795,28 @@ with tab_beku:
                 st.metric("Sudut Pemadaman", f"{ext_angle:.1f}°")
                 st.metric("Estimasi Anorthite", f"{an_res:.1f}%")
                 st.metric("Seri Plagioklas", plag_name)
+
+        batuan_ml = PLAG_ROCK_MAP.get(plag_name, "-")
+        sudut_teks = f"{ext_angle:g}"
+        sumber_st = st.session_state.get("ig_streckeisen_source")
+        nama_st = st.session_state.get("ig_streckeisen_rock")
+
+        if nama_st and nama_st != "Belum ada data (0)":
+            kalimat_ml = (
+                f"Setelah melakukan analisa dengan diagram Michel-Lévy, ditemukan sudut pemadaman "
+                f"mineral plagioklas yaitu {sudut_teks} derajat, sehingga masuk ke dalam jenis plagioklas "
+                f"**{plag_name}**. Berdasarkan titik plot pada diagram Streckeisen {sumber_st} "
+                f"({nama_st}), maka dapat disimpulkan batuan merupakan **{nama_st}** "
+                f"dengan plagioklas jenis **{plag_name}**."
+            )
+        else:
+            kalimat_ml = (
+                f"Setelah melakukan analisa dengan diagram Michel-Lévy, ditemukan sudut pemadaman "
+                f"mineral plagioklas yaitu {sudut_teks} derajat, sehingga masuk ke dalam jenis plagioklas "
+                f"**{plag_name}**. Maka dapat disimpulkan batuan merupakan **{batuan_ml}** "
+                f"(belum ada titik di segitiga Streckeisen yang diplot)."
+            )
+        st.info(kalimat_ml)
 
     with st.container(border=True):
         st.caption(f"Ringkasan Penamaan Sampel — **{sample_label.strip() or 'Tanpa Label'}**")
