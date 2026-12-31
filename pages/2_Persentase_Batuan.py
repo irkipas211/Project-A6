@@ -15,7 +15,24 @@ DIAGRAM_MODES = [
     "Segitiga Bawah — A-P-F",
 ]
 
+QAP_FIELD_OPTIONS = [
+    "Tidak ada (Default)",
+    "Otomatis (dari input Q, A, P)",
+    "K-feldspar rhyolite",
+    "Syeno-rhyolite",
+    "Monzo-rhyolite",
+    "Dacite",
+    "K-Feldspar quartz trachyte",
+    "Quartz trachyte",
+    "Quartz latite",
+    "Basalt/Andesite",
+    "K-Feldspar trachyte",
+    "Trachyte",
+    "Latite",
+]
+
 APF_FIELD_OPTIONS = [
+    "Tidak ada (Default)",
     "Otomatis (dari input A, P, F)",
     "foid-bearing alkali trachyte",
     "foid-bearing trachyte",
@@ -133,10 +150,68 @@ def classify_apf_field(a_pct: float, p_pct: float, f_pct: float) -> str:
     return "foid-bearing andesite/basalt"
 
 
-def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=None, p_val=None):
+def draw_streckeisen_volcanic(
+    ax,
+    selected_field: str = "Tidak ada (Default)",
+    show_guides: bool = True,
+    q_val=None,
+    a_val=None,
+    p_val=None,
+):
     tri_x = [0.0, 1.0, 0.5, 0.0]
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
+
+    # Highlight bidang terpilih (tidak ada jika Default)
+    qap_polygons = {
+        "K-feldspar rhyolite": (
+            [0.5 * 0.20, _ratio_line_x(0.10, 0.20), _ratio_line_x(0.10, 0.60), 0.5 * 0.60],
+            [SQRT3_2 * 0.20, SQRT3_2 * 0.20, SQRT3_2 * 0.60, SQRT3_2 * 0.60],
+        ),
+        "Syeno-rhyolite": (
+            [_ratio_line_x(0.10, 0.20), _ratio_line_x(0.35, 0.20), _ratio_line_x(0.35, 0.60), _ratio_line_x(0.10, 0.60)],
+            [SQRT3_2 * 0.20, SQRT3_2 * 0.20, SQRT3_2 * 0.60, SQRT3_2 * 0.60],
+        ),
+        "Monzo-rhyolite": (
+            [_ratio_line_x(0.35, 0.20), _ratio_line_x(0.65, 0.20), _ratio_line_x(0.65, 0.60), _ratio_line_x(0.35, 0.60)],
+            [SQRT3_2 * 0.20, SQRT3_2 * 0.20, SQRT3_2 * 0.60, SQRT3_2 * 0.60],
+        ),
+        "Dacite": (
+            [_ratio_line_x(0.65, 0.20), 1.0 - 0.5 * 0.20, 1.0 - 0.5 * 0.60, _ratio_line_x(0.65, 0.60)],
+            [SQRT3_2 * 0.20, SQRT3_2 * 0.20, SQRT3_2 * 0.60, SQRT3_2 * 0.60],
+        ),
+        "K-Feldspar quartz trachyte": (
+            [0.5 * 0.05, _ratio_line_x(0.10, 0.05), _ratio_line_x(0.10, 0.20), 0.5 * 0.20],
+            [SQRT3_2 * 0.05, SQRT3_2 * 0.05, SQRT3_2 * 0.20, SQRT3_2 * 0.20],
+        ),
+        "Quartz trachyte": (
+            [_ratio_line_x(0.10, 0.05), _ratio_line_x(0.35, 0.05), _ratio_line_x(0.35, 0.20), _ratio_line_x(0.10, 0.20)],
+            [SQRT3_2 * 0.05, SQRT3_2 * 0.05, SQRT3_2 * 0.20, SQRT3_2 * 0.20],
+        ),
+        "Quartz latite": (
+            [_ratio_line_x(0.35, 0.05), _ratio_line_x(0.65, 0.05), _ratio_line_x(0.65, 0.20), _ratio_line_x(0.35, 0.20)],
+            [SQRT3_2 * 0.05, SQRT3_2 * 0.05, SQRT3_2 * 0.20, SQRT3_2 * 0.20],
+        ),
+        "Basalt/Andesite": (
+            [_ratio_line_x(0.65, 0.0), 1.0, 1.0 - 0.5 * 0.20, _ratio_line_x(0.65, 0.20)],
+            [0.0, 0.0, SQRT3_2 * 0.20, SQRT3_2 * 0.20],
+        ),
+        "K-Feldspar trachyte": (
+            [0.0, 0.10, _ratio_line_x(0.10, 0.05), 0.5 * 0.05],
+            [0.0, 0.0, SQRT3_2 * 0.05, SQRT3_2 * 0.05],
+        ),
+        "Trachyte": (
+            [0.10, 0.35, _ratio_line_x(0.35, 0.05), _ratio_line_x(0.10, 0.05)],
+            [0.0, 0.0, SQRT3_2 * 0.05, SQRT3_2 * 0.05],
+        ),
+        "Latite": (
+            [0.35, 0.65, _ratio_line_x(0.65, 0.05), _ratio_line_x(0.35, 0.05)],
+            [0.0, 0.0, SQRT3_2 * 0.05, SQRT3_2 * 0.05],
+        ),
+    }
+    if selected_field in qap_polygons:
+        px_poly, py_poly = qap_polygons[selected_field]
+        ax.fill(px_poly, py_poly, color="#4cc9f0", alpha=0.50, zorder=1)
 
     for q_frac, lw in [(0.90, 1.3), (0.60, 1.5), (0.20, 1.4)]:
         ax.plot(
@@ -219,10 +294,8 @@ def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=No
 
 
 def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None, p_val=None, f_val=None):
-    """Segitiga terbalik A-P-F dengan skala luar 0-100 tanpa angka dobel/tumpuk."""
     ax.plot([0.0, 1.0, 0.5, 0.0], [0.0, 0.0, -SQRT3_2, 0.0], color="black", linewidth=1.8, zorder=3)
 
-    # Garis horizontal F = 10%, 60%, 90%
     for f_frac, lw in [(0.10, 1.3), (0.60, 1.4), (0.90, 1.3)]:
         ax.plot(
             [_apf_edge_x(f_frac, "left"), _apf_edge_x(f_frac, "right")],
@@ -232,18 +305,13 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
             zorder=2,
         )
 
-    # Garis rasio P/(A+P) pada zona F = 0..10% (10, 35, 65)
     for r in [0.10, 0.35, 0.65]:
         ax.plot([r, _apf_line_x(r, 0.10)], [0.0, -SQRT3_2 * 0.10], color="black", linewidth=1.2, zorder=2)
 
-    # Garis batas phonolite (10%) & tephrite, basanite (90%) di zona F = 10..60%
     ax.plot([_apf_line_x(0.10, 0.10), _apf_line_x(0.10, 0.60)], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.60], color="black", linewidth=1.3, zorder=2)
     ax.plot([_apf_line_x(0.90, 0.10), _apf_line_x(0.90, 0.60)], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.60], color="black", linewidth=1.3, zorder=2)
-
-    # Garis tengah 50% dari F=10% sampai F=90%
     ax.plot([0.50, 0.50], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.90], color="black", linewidth=1.3, zorder=2)
 
-    # Highlight bidang terpilih
     polygons = {
         "foid-bearing alkali trachyte": (
             [0.0, 0.10, _apf_line_x(0.10, 0.10), _apf_edge_x(0.10, "left")],
@@ -294,7 +362,6 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
         px_poly, py_poly = polygons[selected_field]
         ax.fill(px_poly, py_poly, color="#4cc9f0", alpha=0.50, zorder=1)
 
-    # Tick marks & angka 0..100 di luar sisi kiri, kanan, dan atas (tanpa angka tumpuk)
     for t in range(0, 110, 10):
         f = t / 100.0
         xl, yl = _apf_edge_x(f, "left"), -SQRT3_2 * f
@@ -309,17 +376,14 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
         ax.plot([xb, xb], [0.0, 0.012], color="black", linewidth=1.0, zorder=3)
         ax.text(xb, 0.022, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va="bottom")
 
-    # Label sudut
     ax.text(-0.04, 0.075, "alkali\nfeldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
     ax.text(1.04, 0.075, "plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
     ax.text(0.50, -SQRT3_2 - 0.036, "foid minerals", fontsize=10.5, fontweight="bold", ha="center", va="top")
 
-    # Label di dalam kotak zona atas (F = 0..10%)
     ax.text(0.225, -SQRT3_2 * 0.048, "foid-bearing\ntrachyte", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.500, -SQRT3_2 * 0.048, "foid-bearing\nlatite", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.835, -SQRT3_2 * 0.048, "foid-bearing\nandesite/basalt", fontsize=6.6, ha="center", va="center", linespacing=1.05)
 
-    # Label kotak kiri atas: pakai leader pendek ke dalam kotak agar tidak menabrak batas
     ax.annotate(
         "foid-bearing\nalkali trachyte",
         xy=(0.055, -SQRT3_2 * 0.050),
@@ -333,13 +397,11 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
         zorder=5,
     )
 
-    # Label zona tengah (F = 10..60%)
     ax.text(0.205, -SQRT3_2 * 0.35, "phonolite", fontsize=8.6, ha="center", va="center", rotation=-60)
     ax.text(0.375, -SQRT3_2 * 0.30, "tephritic\nphonolite", fontsize=9.0, ha="center", va="center")
     ax.text(0.640, -SQRT3_2 * 0.30, "phonolitic\ntephrite", fontsize=9.0, ha="center", va="center")
     ax.text(0.815, -SQRT3_2 * 0.32, "tephrite, basanite", fontsize=8.4, ha="center", va="center", rotation=60)
 
-    # Label zona bawah (F = 60..90% dan >90%)
     ax.text(0.415, -SQRT3_2 * 0.72, "phonolitic\nfoidite", fontsize=8.2, ha="center", va="center")
     ax.text(0.585, -SQRT3_2 * 0.72, "tephritic\nfoidite", fontsize=8.2, ha="center", va="center")
     ax.text(0.50, -SQRT3_2 * 0.935, "foidite", fontsize=7.6, ha="center", va="center")
@@ -425,6 +487,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# 1. Box Pemilihan Paling Atas
 with st.container(border=True):
     st.subheader("Pilih Segitiga Diagram")
     col_mode, col_sample = st.columns([1.6, 1])
@@ -437,16 +500,19 @@ with st.container(border=True):
     with col_sample:
         sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
 
+# 2. Tata letak identik: Input -> Tabel Perhitungan -> Plot & Rekap Data
 if diagram_mode == DIAGRAM_MODES[0]:
     with st.container(border=True):
         st.subheader("Input Jumlah Titik / Cacahan (Q, A, P)")
-        c1, c2, c3 = st.columns(3)
+        c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
         with c1:
             q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
         with c2:
             a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_a_cnt")
         with c3:
             p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_p_cnt")
+        with c4:
+            qap_field_override = st.selectbox("Highlight Bidang QAPF", options=QAP_FIELD_OPTIONS, key="rock_qap_field_select")
 
         o1, o2, o3 = st.columns([1, 1, 1.2])
         with o1:
@@ -463,6 +529,13 @@ if diagram_mode == DIAGRAM_MODES[0]:
     p_pct = (p_cnt / total_qap * 100.0) if has_qap else 0.0
     klas_hasil = klas_custom.strip() or (classify_streckeisen_volcanic(q_pct, a_pct, p_pct) if has_qap else "Belum ada data (0)")
 
+    if qap_field_override == "Tidak ada (Default)":
+        active_qap_field = "Tidak ada (Default)"
+    elif qap_field_override == "Otomatis (dari input Q, A, P)":
+        active_qap_field = classify_streckeisen_volcanic(q_pct, a_pct, p_pct) if has_qap else "Tidak ada (Default)"
+    else:
+        active_qap_field = qap_field_override
+
     render_calc_table(
         "Perhitungan QAP",
         [("Kuarsa (Q)", q_cnt, q_pct), ("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct)],
@@ -477,6 +550,7 @@ if diagram_mode == DIAGRAM_MODES[0]:
             fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
             draw_streckeisen_volcanic(
                 ax,
+                selected_field=active_qap_field,
                 show_guides=show_guides and has_qap,
                 q_val=q_pct if has_qap else None,
                 a_val=a_pct if has_qap else None,
@@ -542,8 +616,16 @@ else:
     p_pct = (p_cnt / total_apf * 100.0) if has_apf else 0.0
     f_pct = (f_cnt / total_apf * 100.0) if has_apf else 0.0
 
-    active_field = classify_apf_field(a_cnt, p_cnt, f_cnt) if field_override == APF_FIELD_OPTIONS[0] else field_override
-    klas_apf = klas_custom.strip() or active_field
+    if field_override == "Tidak ada (Default)":
+        active_field = "Tidak ada (Default)"
+    elif field_override == "Otomatis (dari input A, P, F)":
+        active_field = classify_apf_field(a_cnt, p_cnt, f_cnt) if has_apf else "Tidak ada (Default)"
+    else:
+        active_field = field_override
+
+    klas_apf = klas_custom.strip() or (
+        classify_apf_field(a_cnt, p_cnt, f_cnt) if has_apf else (active_field if active_field != "Tidak ada (Default)" else "Belum ada data (0)")
+    )
 
     render_calc_table(
         "Perhitungan A-P-F",
