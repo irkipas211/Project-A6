@@ -44,4 +44,9 @@ with col2:
 st.info("Jika Mau Request DM ajah Ig @ir.kipas21")
 
 st.divider()
-st.caption("App ini dibuat Oleh Kelompok A6 TIMD 2025 - Modify by Irfan")
+st.markdown(
+    "<p style='text-align: center; color: gray; font-size: 0.875rem;'>"
+    "App ini dibuat Oleh Kelompok A6 TIMD 2025 - Modify &amp; ditambahkan by Irfan HMG 23"
+    "</p>",
+    unsafe_allow_html=True,
+)
