@@ -55,11 +55,11 @@ GRAIN_WIDTH_MAP = {
 }
 
 LITH_STYLE = {
-    "Batulempung": {"color": "#2f6b2f", "hatch": "--", "grain": "clay"},
+    "Batulempung": {"color": "#0f541b", "hatch": "", "grain": "silt"},
     "Batulanau": {"color": "#6b9e4b", "hatch": "..", "grain": "silt"},
-    "Batupasir Halus": {"color": "#d6cc4b", "hatch": "...", "grain": "f"},
-    "Batupasir Sedang": {"color": "#e3d63c", "hatch": "..", "grain": "m"},
-    "Batupasir Kasar": {"color": "#cbb62d", "hatch": "oo", "grain": "c"},
+    "Batupasir Halus": {"color": "#dcd64a", "hatch": "..", "grain": "f"},
+    "Batupasir Sedang": {"color": "#dcd64a", "hatch": "..", "grain": "m"},
+    "Batupasir Kasar": {"color": "#dcd64a", "hatch": "..", "grain": "c"},
     "Breksi / Konglomerat": {"color": "#b88b3a", "hatch": "xx", "grain": "pebb"},
     "Tuff": {"color": "#e8df9a", "hatch": "//", "grain": "vf"},
     "Andesit": {"color": "#6c757d", "hatch": "++", "grain": "cobb"},
@@ -109,76 +109,15 @@ COLUMN_ALIASES = {
 
 DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
     [
-        {
-            "Bottom_m": 85.0,
-            "Top_m": 86.2,
-            "Litologi": "Batupasir Sedang",
-            "Grain": "m",
-            "Warna_Hex": "",
-            "Hatch": "",
-            "Struktur": "",
-            "Callout_Simbol": "",
-            "Station": "STS 101",
-            "Notes": "Perselingan batupasir sedang; kuarsa dan plagioklas dominan.",
-            "Age": "Miosen Tengah",
-            "Unit": "Formasi Komposit",
-        },
-        {
-            "Bottom_m": 86.2,
-            "Top_m": 90.0,
-            "Litologi": "Batupasir Halus",
-            "Grain": "f",
-            "Warna_Hex": "",
-            "Hatch": "",
-            "Struktur": "Laminasi",
-            "Callout_Simbol": "",
-            "Station": "STS 102",
-            "Notes": "Perselingan batupasir halus dan sedang; warna segar abu keputihan.",
-            "Age": "Miosen Tengah",
-            "Unit": "Formasi Komposit",
-        },
-        {
-            "Bottom_m": 90.0,
-            "Top_m": 94.0,
-            "Litologi": "Batupasir Sedang",
-            "Grain": "m",
-            "Warna_Hex": "",
-            "Hatch": "",
-            "Struktur": "Parallel Lam",
-            "Callout_Simbol": "A",
-            "Station": "STS 100 / 36",
-            "Notes": "Perselingan batulempung dan batupasir; tidak karbonatan, getas.",
-            "Age": "Miosen Tengah",
-            "Unit": "Formasi Komposit",
-        },
-        {
-            "Bottom_m": 94.0,
-            "Top_m": 99.0,
-            "Litologi": "Batulempung",
-            "Grain": "clay",
-            "Warna_Hex": "",
-            "Hatch": "",
-            "Struktur": "Masif",
-            "Callout_Simbol": "",
-            "Station": "STS 17 / 29",
-            "Notes": "Batulempung kompak berselingan batupasir kasar.",
-            "Age": "Miosen Tengah",
-            "Unit": "Formasi Komposit",
-        },
-        {
-            "Bottom_m": 99.0,
-            "Top_m": 106.0,
-            "Litologi": "Batupasir Kasar",
-            "Grain": "c",
-            "Warna_Hex": "",
-            "Hatch": "",
-            "Struktur": "Cross-bed",
-            "Callout_Simbol": "A",
-            "Station": "STS 23",
-            "Notes": "Batupasir kasar dengan perlapisan silang siur; lapuk coklat kekuningan.",
-            "Age": "Miosen Tengah",
-            "Unit": "Formasi Komposit",
-        },
+        {"Bottom_m": 99.0, "Top_m": 100.0, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 100.0, "Top_m": 100.6, "Litologi": "Batulempung", "Grain": "silt", "Warna_Hex": "#0f541b", "Hatch": "none", "Struktur": "", "Callout_Simbol": "", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 100.6, "Top_m": 101.6, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 101.6, "Top_m": 102.8, "Litologi": "Batupasir Kasar", "Grain": "c", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 102.8, "Top_m": 103.8, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 103.8, "Top_m": 104.5, "Litologi": "Batupasir Halus", "Grain": "f", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 104.5, "Top_m": 105.4, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 105.4, "Top_m": 105.9, "Litologi": "Batupasir Halus", "Grain": "f", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 105.9, "Top_m": 106.7, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
     ]
 )
 
@@ -355,12 +294,14 @@ def render_strat_body_into_bbox(
     invert_y: bool = False,
     notes_wrap_width: int = 88,
 ):
+    plt.rcParams["hatch.linewidth"] = 0.45
+
     sub_gs = GridSpec(
         2,
         8,
         figure=fig,
-        height_ratios=[0.18, 0.82],
-        width_ratios=[0.55, 0.85, 2.15, 0.95, 0.45, 4.35, 0.45, 0.55],
+        height_ratios=[0.24, 0.76],
+        width_ratios=[0.55, 1.35, 2.35, 0.95, 0.55, 4.35, 0.45, 0.55],
         hspace=0.0,
         wspace=0.0,
         left=bbox.x0,
@@ -369,44 +310,49 @@ def render_strat_body_into_bbox(
         top=bbox.y1,
     )
 
-    ax_grain_hdr = fig.add_subplot(sub_gs[0, 2])
-    ax_grain_hdr.set_xlim(0, 11)
-    ax_grain_hdr.set_ylim(0, 2.2)
-    ax_grain_hdr.set_yticks([])
-    ax_grain_hdr.set_xticks([])
-    for sp in ax_grain_hdr.spines.values():
-        sp.set_linewidth(1.1)
-
-    ax_grain_hdr.plot([2, 2], [1.0, 2.2], color="black", lw=1.0)
-    ax_grain_hdr.plot([7, 7], [1.0, 2.2], color="black", lw=1.0)
-    ax_grain_hdr.plot([0, 11], [1.0, 1.0], color="black", lw=1.0)
-    ax_grain_hdr.text(1.0, 1.55, "MUD", fontsize=7.5, fontweight="bold", ha="center", va="center")
-    ax_grain_hdr.text(4.5, 1.55, "SAND", fontsize=7.5, fontweight="bold", ha="center", va="center")
-    ax_grain_hdr.text(9.0, 1.55, "GRAVEL", fontsize=7.5, fontweight="bold", ha="center", va="center")
-
-    for label, x0, x1 in GRAIN_SCALE_COLS:
-        xm = 0.5 * (x0 + x1)
-        ax_grain_hdr.plot([xm, xm], [0.0, 0.35], color="black", lw=0.8)
-        ax_grain_hdr.text(xm, 0.42, label, fontsize=6.2, rotation=90, ha="center", va="bottom")
-
-    titles = [
+    vert_titles = [
         (0, "SCALE (m)"),
         (1, "LITHOLOGY"),
-        (3, "STRUCTURES /\nFOSSILS"),
-        (4, "STATION\nCODE"),
-        (5, "NOTES"),
+        (3, "STRUCTURES / FOSSILS"),
+        (4, "STATION CODE"),
         (6, "AGE"),
-        (7, "GEOLOGICAL\nUNIT"),
+        (7, "GEOLOGICAL UNIT"),
     ]
-    for col_idx, title in titles:
+    for col_idx, title in vert_titles:
         ax_t = fig.add_subplot(sub_gs[0, col_idx])
         ax_t.set_xlim(0, 1)
         ax_t.set_ylim(0, 1)
         ax_t.set_xticks([])
         ax_t.set_yticks([])
-        ax_t.text(0.5, 0.5, title, fontsize=7.2, fontweight="bold", ha="center", va="center")
+        ax_t.text(0.5, 0.5, title, fontsize=8.0, rotation=90, ha="center", va="center")
         for sp in ax_t.spines.values():
-            sp.set_linewidth(1.1)
+            sp.set_linewidth(1.0)
+
+    ax_notes_hdr = fig.add_subplot(sub_gs[0, 5])
+    ax_notes_hdr.set_xlim(0, 1)
+    ax_notes_hdr.set_ylim(0, 1)
+    ax_notes_hdr.set_xticks([])
+    ax_notes_hdr.set_yticks([])
+    ax_notes_hdr.text(0.5, 0.5, "NOTES", fontsize=8.0, ha="center", va="center")
+    for sp in ax_notes_hdr.spines.values():
+        sp.set_linewidth(1.0)
+
+    ax_grain_hdr = fig.add_subplot(sub_gs[0, 2])
+    ax_grain_hdr.set_xlim(0, 11)
+    ax_grain_hdr.set_ylim(0, 10)
+    ax_grain_hdr.set_xticks([])
+    ax_grain_hdr.set_yticks([])
+    for sp in ax_grain_hdr.spines.values():
+        sp.set_linewidth(1.0)
+
+    ax_grain_hdr.text(1.0, 5.8, "MUD", fontsize=8.0, ha="center", va="center")
+    ax_grain_hdr.text(4.5, 5.8, "SAND", fontsize=8.0, ha="center", va="center")
+    ax_grain_hdr.text(8.8, 5.8, "GRAVEL", fontsize=8.0, ha="center", va="center")
+
+    for label, x0, x1 in GRAIN_SCALE_COLS:
+        xm = 0.5 * (x0 + x1)
+        ax_grain_hdr.plot([xm, xm], [0.0, 0.75], color="black", lw=0.8)
+        ax_grain_hdr.text(xm, 0.95, label, fontsize=7.0, rotation=90, ha="center", va="bottom")
 
     ax_scale = fig.add_subplot(sub_gs[1, 0])
     ax_lith_bar = fig.add_subplot(sub_gs[1, 1])
@@ -422,26 +368,43 @@ def render_strat_body_into_bbox(
         ax.set_ylim(y_min, y_max)
         if invert_y:
             ax.invert_yaxis()
-        ax.set_yticks([])
         ax.set_xticks([])
         for sp in ax.spines.values():
             sp.set_linewidth(1.0)
 
-    ticks = np.arange(np.floor(y_min), np.ceil(y_max) + tick_step * 0.5, tick_step)
+    major_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + tick_step * 0.5, tick_step)
+    minor_step = max(tick_step * 0.5, 0.25)
+    minor_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + minor_step * 0.5, minor_step)
     ax_scale.set_xlim(0, 1)
-    ax_scale.set_yticks(ticks)
-    ax_scale.set_yticklabels([f"{int(t)}" if float(t).is_integer() else f"{t:.1f}" for t in ticks], fontsize=7.2)
-    ax_scale.tick_params(axis="y", length=4, width=0.9, pad=2)
+    ax_scale.set_yticks(major_ticks)
+    ax_scale.set_yticks(minor_ticks, minor=True)
+    ax_scale.set_yticklabels([f"{int(t)}" if float(t).is_integer() else f"{t:.1f}" for t in major_ticks], fontsize=8.0)
+    ax_scale.tick_params(axis="y", which="major", direction="in", length=9, width=1.0, pad=-22)
+    ax_scale.tick_params(axis="y", which="minor", direction="in", length=5, width=0.8)
+    ax_scale.spines["left"].set_visible(False)
 
     ax_grain.set_xlim(0, 11)
     for _, x0, _ in GRAIN_SCALE_COLS:
-        ax_grain.axvline(x0, color="#999999", lw=0.45, ls=":", zorder=1)
+        ax_grain.axvline(x0, color="#c8c8c8", lw=0.45, ls="-", zorder=1)
 
+    ax_lith_bar.set_xlim(0, 1)
+    ax_lith_bar.set_yticks([])
     ax_struct.set_xlim(0, 2.0)
+    ax_struct.set_yticks([])
     ax_station.set_xlim(0, 1.0)
+    ax_station.set_yticks([])
     ax_notes.set_xlim(0, 10.0)
+    ax_notes.set_yticks([])
     ax_age.set_xlim(0, 1.0)
+    ax_age.set_yticks([])
     ax_unit.set_xlim(0, 1.0)
+    ax_unit.set_yticks([])
+
+    station_spans = group_contiguous_spans(df, "Station")
+    for y0, y1, st_code in station_spans:
+        ax_station.plot([0, 1], [y0, y0], color="black", lw=0.9, ls=":")
+        ax_station.plot([0, 1], [y1, y1], color="black", lw=0.9, ls=":")
+        ax_station.text(0.5, 0.5 * (y0 + y1), st_code, fontsize=7.0, rotation=90, ha="center", va="center")
 
     for _, r in df.iterrows():
         b_m = float(r.get("Bottom_m", 0.0) or 0.0)
@@ -453,22 +416,13 @@ def render_strat_body_into_bbox(
         style = LITH_STYLE.get(lith_name, LITH_STYLE["Batupasir Sedang"])
 
         color = str(r.get("Warna_Hex") or "").strip() or style["color"]
-        hatch = str(r.get("Hatch") or "").strip()
-        if hatch == "":
-            hatch = style["hatch"]
-        elif hatch.lower() == "none":
-            hatch = ""
+        hatch_raw = str(r.get("Hatch") or "").strip()
+        hatch = style["hatch"] if hatch_raw == "" else ("" if hatch_raw.lower() == "none" else hatch_raw)
+        gw = GRAIN_WIDTH_MAP.get(str(r.get("Grain", style["grain"])).strip().lower(), 5.0)
 
-        grain_key = str(r.get("Grain", style["grain"])).strip().lower()
-        gw = GRAIN_WIDTH_MAP.get(grain_key, 5.0)
-
-        ax_lith_bar.add_patch(
-            Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.7, hatch=hatch, zorder=2)
-        )
-        ax_grain.add_patch(
-            Rectangle((0, b_m), gw, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=hatch, zorder=2)
-        )
-        ax_grain.plot([0, 11], [t_m, t_m], color="black", lw=0.8, zorder=3)
+        ax_lith_bar.add_patch(Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=hatch, zorder=2))
+        ax_grain.add_patch(Rectangle((0, b_m), gw, thick, facecolor=color, edgecolor="black", lw=0.9, hatch=hatch, zorder=2))
+        ax_grain.plot([0, 11], [t_m, t_m], color="black", lw=0.85, zorder=3)
 
         y_mid = 0.5 * (b_m + t_m)
         struct_txt = str(r.get("Struktur", "") or "").strip()
@@ -477,36 +431,17 @@ def render_strat_body_into_bbox(
             ax_struct.text(0.45, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
         _draw_callout_badge(ax_struct, x_box=1.25, y_mid=y_mid, symbol_code=callout_code, y_min=y_min, y_max=y_max)
 
-        station_txt = str(r.get("Station", "") or "").strip()
-        if station_txt:
-            ax_station.plot([0, 1], [b_m, b_m], color="#777777", lw=0.6, ls=":")
-            ax_station.text(0.5, y_mid, station_txt, fontsize=6.8, rotation=90, ha="center", va="center")
-
         notes_txt = str(r.get("Notes", "") or "").strip()
-        ax_notes.add_patch(Rectangle((0, b_m), 10.0, thick, fill=False, edgecolor="#888888", lw=0.6))
+        ax_notes.add_patch(Rectangle((0, b_m), 10.0, thick, fill=False, edgecolor="#999999", lw=0.6))
         if notes_txt:
             wrapped = "\n".join(textwrap.wrap(notes_txt, width=notes_wrap_width))
-            ax_notes.text(0.2, y_mid, wrapped, fontsize=6.7, ha="left", va="center", linespacing=1.25)
+            ax_notes.text(0.2, y_mid, wrapped, fontsize=6.8, ha="left", va="center", linespacing=1.25)
 
-    for col_name, ax_target, draw_divider in [
-        ("Age", ax_age, False),
-        ("Unit", ax_unit, True),
-    ]:
-        spans = group_contiguous_spans(df, col_name)
-        for y0, y1, text_val in spans:
-            y_mid = 0.5 * (y0 + y1)
+    for col_name, ax_target, draw_divider in [("Age", ax_age, False), ("Unit", ax_unit, True)]:
+        for y0, y1, text_val in group_contiguous_spans(df, col_name):
             if draw_divider:
                 ax_target.plot([0, 1], [y0, y0], color="#888888", lw=0.6, ls=":")
-            ax_target.text(
-                0.5,
-                y_mid,
-                text_val,
-                fontsize=7.2,
-                fontweight="bold",
-                rotation=90,
-                ha="center",
-                va="center",
-            )
+            ax_target.text(0.5, 0.5 * (y0 + y1), text_val, fontsize=7.2, fontweight="bold", rotation=90, ha="center", va="center")
 
 
 def fig_to_bytes(fig, fmt: str = "pdf", dpi: int = 300) -> bytes:
@@ -673,14 +608,19 @@ render_strat_body_into_bbox(
 ax_f = fig_merged.add_subplot(gs_m[2, 0])
 draw_footer_panel(ax_f, footer_payload)
 
-# --- BUILD FIGURE TERPISAH ---
+# --- BUILD FIGURE TERPISAH (BERSIH, TANPA AXES TUMPUK) ---
 fig_hdr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, (h_cm * 0.14) * INCH_PER_CM), facecolor="white")
-draw_header_panel(fig_hdr_only.add_axes([0.02, 0.05, 0.96, 0.90]), header_payload, paper_size, orientation, scale_text, total_m)
+ax_hdr_only = fig_hdr_only.add_subplot(111)
+draw_header_panel(ax_hdr_only, header_payload, paper_size, orientation, scale_text, total_m)
+fig_hdr_only.subplots_adjust(left=0.02, right=0.98, top=0.95, bottom=0.05)
 
-fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, (h_cm * 0.72) * INCH_PER_CM), facecolor="white")
+fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, max(h_cm * 0.72, 48.0) * INCH_PER_CM), facecolor="white")
+body_bbox = fig_body_only.add_axes([0.05, 0.02, 0.93, 0.96]).get_position()
+for _ax in list(fig_body_only.axes):
+    _ax.remove()
 render_strat_body_into_bbox(
     fig_body_only,
-    fig_body_only.add_axes([0.05, 0.03, 0.93, 0.94]).get_position(fig_body_only),
+    body_bbox,
     df=valid_df,
     y_min=y_min,
     y_max=y_max,
@@ -690,7 +630,9 @@ render_strat_body_into_bbox(
 )
 
 fig_ftr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, (h_cm * 0.12) * INCH_PER_CM), facecolor="white")
-draw_footer_panel(fig_ftr_only.add_axes([0.02, 0.05, 0.96, 0.90]), footer_payload)
+ax_ftr_only = fig_ftr_only.add_subplot(111)
+draw_footer_panel(ax_ftr_only, footer_payload)
+fig_ftr_only.subplots_adjust(left=0.02, right=0.98, top=0.95, bottom=0.05)
 
 # --- PRATINJAU & UNDUHAN ---
 with st.container(border=True):
@@ -724,6 +666,7 @@ with st.container(border=True):
                 file_name=f"litologi_log_{paper_size}_merged.pdf",
                 mime="application/pdf",
                 key="dl_merged_pdf",
+                use_container_width=True,
             )
         with d2:
             if not is_vector_only:
@@ -733,37 +676,22 @@ with st.container(border=True):
                     file_name=f"litologi_log_{paper_size}_merged.png",
                     mime="image/png",
                     key="dl_merged_png",
+                    use_container_width=True,
                 )
     else:
-        c_h, c_b, c_f = st.columns(3)
-        with c_h:
-            st.markdown("**Header**")
-            st.pyplot(fig_hdr_only, use_container_width=True)
-            st.download_button(
-                "Unduh Header (PDF)",
-                data=fig_to_bytes(fig_hdr_only, "pdf"),
-                file_name=f"header_{paper_size}.pdf",
-                mime="application/pdf",
-                key="dl_hdr_pdf",
-            )
-            if not is_vector_only:
-                st.download_button(
-                    "Unduh Header (PNG)",
-                    data=fig_to_bytes(fig_hdr_only, "png", dpi=300),
-                    file_name=f"header_{paper_size}.png",
-                    mime="image/png",
-                    key="dl_hdr_png",
-                )
-        with c_b:
-            st.markdown("**Isi (Kolom Stratigrafi)**")
-            st.pyplot(fig_body_only, use_container_width=True)
+        st.markdown("### 🧱 Isi (Kolom Stratigrafi)")
+        st.pyplot(fig_body_only, use_container_width=True)
+        b_dl1, b_dl2 = st.columns(2)
+        with b_dl1:
             st.download_button(
                 "Unduh Isi (PDF)",
                 data=fig_to_bytes(fig_body_only, "pdf"),
                 file_name=f"isi_log_{paper_size}.pdf",
                 mime="application/pdf",
                 key="dl_body_pdf",
+                use_container_width=True,
             )
+        with b_dl2:
             if not is_vector_only:
                 st.download_button(
                     "Unduh Isi (PNG)",
@@ -771,17 +699,47 @@ with st.container(border=True):
                     file_name=f"isi_log_{paper_size}.png",
                     mime="image/png",
                     key="dl_body_png",
+                    use_container_width=True,
                 )
-        with c_f:
-            st.markdown("**Footer**")
-            st.pyplot(fig_ftr_only, use_container_width=True)
+
+        st.divider()
+        st.markdown("### 📝 Header")
+        st.pyplot(fig_hdr_only, use_container_width=True)
+        h_dl1, h_dl2 = st.columns(2)
+        with h_dl1:
+            st.download_button(
+                "Unduh Header (PDF)",
+                data=fig_to_bytes(fig_hdr_only, "pdf"),
+                file_name=f"header_{paper_size}.pdf",
+                mime="application/pdf",
+                key="dl_hdr_pdf",
+                use_container_width=True,
+            )
+        with h_dl2:
+            if not is_vector_only:
+                st.download_button(
+                    "Unduh Header (PNG)",
+                    data=fig_to_bytes(fig_hdr_only, "png", dpi=300),
+                    file_name=f"header_{paper_size}.png",
+                    mime="image/png",
+                    key="dl_hdr_png",
+                    use_container_width=True,
+                )
+
+        st.divider()
+        st.markdown("### 🧾 Footer")
+        st.pyplot(fig_ftr_only, use_container_width=True)
+        f_dl1, f_dl2 = st.columns(2)
+        with f_dl1:
             st.download_button(
                 "Unduh Footer (PDF)",
                 data=fig_to_bytes(fig_ftr_only, "pdf"),
                 file_name=f"footer_{paper_size}.pdf",
                 mime="application/pdf",
                 key="dl_ftr_pdf",
+                use_container_width=True,
             )
+        with f_dl2:
             if not is_vector_only:
                 st.download_button(
                     "Unduh Footer (PNG)",
@@ -789,6 +747,7 @@ with st.container(border=True):
                     file_name=f"footer_{paper_size}.png",
                     mime="image/png",
                     key="dl_ftr_png",
+                    use_container_width=True,
                 )
 
 for _f in (fig_merged, fig_hdr_only, fig_body_only, fig_ftr_only):
