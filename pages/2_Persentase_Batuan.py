@@ -5,14 +5,15 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Persentase Batuan — Streckeisen", page_icon="🪨", layout="wide")
-st.title("🪨 Persentase Batuan — Streckeisen")
-st.caption("Pilih diagram segitiga atas (QAPF Vulkanik) atau segitiga bawah (A-P-F) melalui kotak pilihan di atas.")
+st.title("🪨 Persentase Batuan — Klasifikasi Litologi")
+st.caption("Kelompokkan klasifikasi per litologi lewat tab; di dalam Batuan Beku tersedia QAPF, A-P-F, dan Michel-Lévy.")
 
 SQRT3_2 = np.sqrt(3.0) / 2.0
 
-DIAGRAM_MODES = [
+IGNEOUS_MODES = [
     "Segitiga Atas — QAPF Vulkanik (Q-A-P)",
     "Segitiga Bawah — A-P-F",
+    "Michel-Lévy — Plagioklas (%An)",
 ]
 
 QAP_FIELD_OPTIONS = [
@@ -45,6 +46,23 @@ APF_FIELD_OPTIONS = [
     "phonolitic foidite",
     "tephritic foidite",
     "foidite",
+]
+
+ML_AN_PTS = np.array(
+    [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 98, 100],
+    dtype=float,
+)
+ML_EXT_PTS = np.array(
+    [20.0, 16.0, 12.0, 6.0, 0.0, 6.5, 12.5, 17.5, 21.5, 25.0, 28.0, 31.0, 34.0, 37.0, 39.5, 42.5, 45.0, 48.0, 51.5, 56.5, 63.0, 70.0],
+    dtype=float,
+)
+PLAG_SERIES = [
+    (0, 10, "Albite"),
+    (10, 30, "Oligoclase"),
+    (30, 50, "Andesine"),
+    (50, 70, "Labradorite"),
+    (70, 90, "Bytownite"),
+    (90, 100, "Anorthite"),
 ]
 
 
@@ -153,6 +171,32 @@ def classify_apf_field(a_pct: float, p_pct: float, f_pct: float) -> str:
     if p_ratio < 65:
         return "foid-bearing latite"
     return "foid-bearing andesite/basalt"
+
+
+def classify_plagioclase(an_pct: float) -> str:
+    if an_pct < 10:
+        return "Albite"
+    if an_pct < 30:
+        return "Oligoclase"
+    if an_pct < 50:
+        return "Andesine"
+    if an_pct < 70:
+        return "Labradorite"
+    if an_pct < 90:
+        return "Bytownite"
+    return "Anorthite"
+
+
+def ext_to_an_candidates(ext_angle: float) -> list[float]:
+    results = []
+    if 0.0 <= ext_angle <= 20.0:
+        an_left = float(np.interp(ext_angle, ML_EXT_PTS[:5][::-1], ML_AN_PTS[:5][::-1]))
+        results.append(an_left)
+    if 0.0 <= ext_angle <= 70.0:
+        an_right = float(np.interp(ext_angle, ML_EXT_PTS[4:], ML_AN_PTS[4:]))
+        if not results or abs(an_right - results[0]) > 0.5:
+            results.append(an_right)
+    return results
 
 
 def draw_streckeisen_volcanic(
@@ -316,78 +360,27 @@ def draw_apf_lower(
 
     for f_frac, lw in [(0.10, 1.3), (0.60, 1.4), (0.90, 1.3)]:
         y_line = fy(-SQRT3_2 * f_frac)
-        ax.plot(
-            [_apf_edge_x(f_frac, "left"), _apf_edge_x(f_frac, "right")],
-            [y_line, y_line],
-            color="black",
-            linewidth=lw,
-            zorder=2,
-        )
+        ax.plot([_apf_edge_x(f_frac, "left"), _apf_edge_x(f_frac, "right")], [y_line, y_line], color="black", linewidth=lw, zorder=2)
 
     for r in [0.10, 0.35, 0.65]:
         ax.plot([r, _apf_line_x(r, 0.10)], [fy(0.0), fy(-SQRT3_2 * 0.10)], color="black", linewidth=1.2, zorder=2)
 
-    ax.plot(
-        [_apf_line_x(0.10, 0.10), _apf_line_x(0.10, 0.60)],
-        [fy(-SQRT3_2 * 0.10), fy(-SQRT3_2 * 0.60)],
-        color="black",
-        linewidth=1.3,
-        zorder=2,
-    )
-    ax.plot(
-        [_apf_line_x(0.90, 0.10), _apf_line_x(0.90, 0.60)],
-        [fy(-SQRT3_2 * 0.10), fy(-SQRT3_2 * 0.60)],
-        color="black",
-        linewidth=1.3,
-        zorder=2,
-    )
+    ax.plot([_apf_line_x(0.10, 0.10), _apf_line_x(0.10, 0.60)], [fy(-SQRT3_2 * 0.10), fy(-SQRT3_2 * 0.60)], color="black", linewidth=1.3, zorder=2)
+    ax.plot([_apf_line_x(0.90, 0.10), _apf_line_x(0.90, 0.60)], [fy(-SQRT3_2 * 0.10), fy(-SQRT3_2 * 0.60)], color="black", linewidth=1.3, zorder=2)
     ax.plot([0.50, 0.50], [fy(-SQRT3_2 * 0.10), fy(-SQRT3_2 * 0.90)], color="black", linewidth=1.3, zorder=2)
 
     polygons = {
-        "foid-bearing alkali trachyte": (
-            [0.0, 0.10, _apf_line_x(0.10, 0.10), _apf_edge_x(0.10, "left")],
-            [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10],
-        ),
-        "foid-bearing trachyte": (
-            [0.10, 0.35, _apf_line_x(0.35, 0.10), _apf_line_x(0.10, 0.10)],
-            [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10],
-        ),
-        "foid-bearing latite": (
-            [0.35, 0.65, _apf_line_x(0.65, 0.10), _apf_line_x(0.35, 0.10)],
-            [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10],
-        ),
-        "foid-bearing andesite/basalt": (
-            [0.65, 1.0, _apf_edge_x(0.10, "right"), _apf_line_x(0.65, 0.10)],
-            [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10],
-        ),
-        "phonolite": (
-            [_apf_edge_x(0.10, "left"), _apf_line_x(0.10, 0.10), _apf_line_x(0.10, 0.60), _apf_edge_x(0.60, "left")],
-            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
-        ),
-        "tephritic phonolite": (
-            [_apf_line_x(0.10, 0.10), 0.50, 0.50, _apf_line_x(0.10, 0.60)],
-            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
-        ),
-        "phonolitic tephrite": (
-            [0.50, _apf_line_x(0.90, 0.10), _apf_line_x(0.90, 0.60), 0.50],
-            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
-        ),
-        "tephrite, basanite": (
-            [_apf_line_x(0.90, 0.10), _apf_edge_x(0.10, "right"), _apf_edge_x(0.60, "right"), _apf_line_x(0.90, 0.60)],
-            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
-        ),
-        "phonolitic foidite": (
-            [_apf_edge_x(0.60, "left"), 0.50, 0.50, _apf_edge_x(0.90, "left")],
-            [-SQRT3_2 * 0.60, -SQRT3_2 * 0.60, -SQRT3_2 * 0.90, -SQRT3_2 * 0.90],
-        ),
-        "tephritic foidite": (
-            [0.50, _apf_edge_x(0.60, "right"), _apf_edge_x(0.90, "right"), 0.50],
-            [-SQRT3_2 * 0.60, -SQRT3_2 * 0.60, -SQRT3_2 * 0.90, -SQRT3_2 * 0.90],
-        ),
-        "foidite": (
-            [_apf_edge_x(0.90, "left"), _apf_edge_x(0.90, "right"), 0.50],
-            [-SQRT3_2 * 0.90, -SQRT3_2 * 0.90, -SQRT3_2],
-        ),
+        "foid-bearing alkali trachyte": ([0.0, 0.10, _apf_line_x(0.10, 0.10), _apf_edge_x(0.10, "left")], [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10]),
+        "foid-bearing trachyte": ([0.10, 0.35, _apf_line_x(0.35, 0.10), _apf_line_x(0.10, 0.10)], [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10]),
+        "foid-bearing latite": ([0.35, 0.65, _apf_line_x(0.65, 0.10), _apf_line_x(0.35, 0.10)], [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10]),
+        "foid-bearing andesite/basalt": ([0.65, 1.0, _apf_edge_x(0.10, "right"), _apf_line_x(0.65, 0.10)], [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10]),
+        "phonolite": ([_apf_edge_x(0.10, "left"), _apf_line_x(0.10, 0.10), _apf_line_x(0.10, 0.60), _apf_edge_x(0.60, "left")], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60]),
+        "tephritic phonolite": ([_apf_line_x(0.10, 0.10), 0.50, 0.50, _apf_line_x(0.10, 0.60)], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60]),
+        "phonolitic tephrite": ([0.50, _apf_line_x(0.90, 0.10), _apf_line_x(0.90, 0.60), 0.50], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60]),
+        "tephrite, basanite": ([_apf_line_x(0.90, 0.10), _apf_edge_x(0.10, "right"), _apf_edge_x(0.60, "right"), _apf_line_x(0.90, 0.60)], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60]),
+        "phonolitic foidite": ([_apf_edge_x(0.60, "left"), 0.50, 0.50, _apf_edge_x(0.90, "left")], [-SQRT3_2 * 0.60, -SQRT3_2 * 0.60, -SQRT3_2 * 0.90, -SQRT3_2 * 0.90]),
+        "tephritic foidite": ([0.50, _apf_edge_x(0.60, "right"), _apf_edge_x(0.90, "right"), 0.50], [-SQRT3_2 * 0.60, -SQRT3_2 * 0.60, -SQRT3_2 * 0.90, -SQRT3_2 * 0.90]),
+        "foidite": ([_apf_edge_x(0.90, "left"), _apf_edge_x(0.90, "right"), 0.50], [-SQRT3_2 * 0.90, -SQRT3_2 * 0.90, -SQRT3_2]),
     }
     if selected_field in polygons:
         px_poly, py_poly = polygons[selected_field]
@@ -411,18 +404,15 @@ def draw_apf_lower(
         ax.plot([xb, xb], [fy(0.0), fy(0.0) + 0.012 * tick_dir], color="black", linewidth=1.0, zorder=3)
         ax.text(xb, fy(0.0) + 0.022 * tick_dir, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va=va_base)
 
-    # Label sudut
-    ax.text(-0.04, fy(0.075), "K-Feldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
-    ax.text(1.04, fy(0.075), "Plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
-    ax.text(0.50, fy(-SQRT3_2) - 0.036 * tick_dir, "Foid Minerals", fontsize=10.5, fontweight="bold", ha="center", va="bottom" if flip_vertical else "top")
+    ax.text(-0.04, fy(0.075), "alkali\nfeldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
+    ax.text(1.04, fy(0.075), "plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
+    ax.text(0.50, fy(-SQRT3_2) - 0.036 * tick_dir, "foid minerals", fontsize=10.5, fontweight="bold", ha="center", va="bottom" if flip_vertical else "top")
 
-    # Label di dalam kotak zona F = 0..10% (termasuk kotak kiri atas dengan font kecil agar pas)
     ax.text(0.078, fy(-SQRT3_2 * 0.050), "foid-bearing\nalkali\ntrachyte", fontsize=3.8, fontweight="bold", ha="center", va="center", linespacing=0.9, zorder=5)
     ax.text(0.225, fy(-SQRT3_2 * 0.048), "foid-bearing\ntrachyte", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.500, fy(-SQRT3_2 * 0.048), "foid-bearing\nlatite", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.835, fy(-SQRT3_2 * 0.048), "foid-bearing\nandesite/basalt", fontsize=6.6, ha="center", va="center", linespacing=1.05)
 
-    # Label zona tengah (F = 10..60%)
     rot_l = 60 if flip_vertical else -60
     rot_r = -60 if flip_vertical else 60
     ax.text(0.205, fy(-SQRT3_2 * 0.35), "phonolite", fontsize=8.6, ha="center", va="center", rotation=rot_l)
@@ -430,7 +420,6 @@ def draw_apf_lower(
     ax.text(0.640, fy(-SQRT3_2 * 0.30), "phonolitic\ntephrite", fontsize=9.0, ha="center", va="center")
     ax.text(0.815, fy(-SQRT3_2 * 0.32), "tephrite, basanite", fontsize=8.4, ha="center", va="center", rotation=rot_r)
 
-    # Label zona bawah (F = 60..90% dan >90%)
     ax.text(0.415, fy(-SQRT3_2 * 0.72), "phonolitic\nfoidite", fontsize=8.2, ha="center", va="center")
     ax.text(0.585, fy(-SQRT3_2 * 0.72), "tephritic\nfoidite", fontsize=8.2, ha="center", va="center")
     ax.text(0.50, fy(-SQRT3_2 * 0.935), "foidite", fontsize=7.6, ha="center", va="center")
@@ -447,6 +436,62 @@ def draw_apf_lower(
     ax.set_ylim(-SQRT3_2 - 0.14, 0.14)
     ax.set_aspect("equal")
     ax.axis("off")
+
+
+def draw_michel_levy(ax, ext_angle: float | None = None, branch: str = "Kanan (≥20% An)"):
+    for x in range(0, 101, 2):
+        ax.axvline(x, color="#444444", linewidth=0.55, zorder=1)
+    for y in range(0, 71, 2):
+        ax.axhline(y, color="#444444", linewidth=0.55, zorder=1)
+
+    for x in range(10, 100, 10):
+        ax.axvline(x, color="#c62828", linewidth=1.45, zorder=2)
+    for y in range(10, 70, 10):
+        ax.axhline(y, color="#c62828", linewidth=1.45, zorder=2)
+
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+        spine.set_color("black")
+        spine.set_linewidth(1.5)
+
+    ax.plot(ML_AN_PTS, ML_EXT_PTS, color="black", linewidth=2.0, zorder=4)
+
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 70)
+    ax.set_xticks([0, 10, 30, 50, 70, 90, 100])
+    ax.set_xticklabels(["0", "10", "30", "50", "70", "90", "An 100"], fontsize=8.5, fontweight="bold")
+    ax.set_yticks([10, 20, 30, 40, 50, 60])
+    ax.set_yticklabels(["10", "20", "30", "40", "50", "60"], fontsize=8.5, fontweight="bold")
+    ax.tick_params(axis="both", length=0, pad=5)
+
+    y_top_box = -6.0
+    y_bot_box = -13.5
+    for x0, x1, label in PLAG_SERIES:
+        ax.plot([x0, x0], [y_top_box, y_bot_box], color="black", linewidth=1.0, clip_on=False)
+        ax.text((x0 + x1) / 2.0, (y_top_box + y_bot_box) / 2.0, label, fontsize=8.2, ha="center", va="center", clip_on=False)
+    ax.plot([100, 100], [y_top_box, y_bot_box], color="black", linewidth=1.0, clip_on=False)
+    ax.plot([0, 100], [y_bot_box, y_bot_box], color="black", linewidth=1.0, clip_on=False)
+
+    if ext_angle is not None:
+        cands = ext_to_an_candidates(ext_angle)
+        if cands:
+            an_plot = cands[0] if (len(cands) == 2 and branch.startswith("Kiri")) else cands[-1] if len(cands) == 2 else cands[0]
+            ax.plot([0, an_plot], [ext_angle, ext_angle], color="#00b4d8", linewidth=2.0, linestyle="--", zorder=5)
+            ax.plot([an_plot, an_plot], [0, ext_angle], color="#00b4d8", linewidth=2.0, linestyle="--", zorder=5)
+            ax.scatter([an_plot], [ext_angle], s=90, color="#00e676", edgecolors="black", linewidth=1.0, zorder=6)
+            ax.text(
+                an_plot,
+                ext_angle + 2.0,
+                f"An {an_plot:.1f}% ({classify_plagioclase(an_plot)})",
+                fontsize=8.0,
+                fontweight="bold",
+                ha="center",
+                va="bottom",
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="black", alpha=0.85),
+                zorder=7,
+            )
+
+    ax.set_ylabel("Sudut Pemadaman Maksimum (°)", fontsize=9.5, fontweight="bold")
 
 
 def render_calc_table(title: str, rows: list[tuple[str, int, float]], total_cnt: int, has_data: bool, footer_text: str):
@@ -516,200 +561,235 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# 1. Box Pemilihan Paling Atas
-with st.container(border=True):
-    st.subheader("Pilih Segitiga Diagram")
-    col_mode, col_sample = st.columns([1.6, 1])
-    with col_mode:
+sample_label = st.text_input("Label Sampel (dipakai bersama antar tab)", value="", key="rock_sample_label")
+
+tab_beku, tab_sedimen, tab_piro = st.tabs(["Batuan Beku", "Batuan Sedimen", "Batuan Piroklastik"])
+
+with tab_beku:
+    with st.container(border=True):
+        st.subheader("Pilih Diagram Batuan Beku")
         diagram_mode = st.selectbox(
             "Diagram yang ditampilkan",
-            options=DIAGRAM_MODES,
+            options=IGNEOUS_MODES,
             key="rock_diagram_mode_select",
         )
-    with col_sample:
-        sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
 
-# 2. Tata letak identik: Input -> Tabel Perhitungan -> Plot & Rekap Data
-if diagram_mode == DIAGRAM_MODES[0]:
-    with st.container(border=True):
-        st.subheader("Input Jumlah Titik / Cacahan (Q, A, P)")
-        c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
-        with c1:
-            q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
-        with c2:
-            a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_a_cnt")
-        with c3:
-            p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_p_cnt")
-        with c4:
-            qap_field_override = st.selectbox("Highlight Bidang QAPF", options=QAP_FIELD_OPTIONS, key="rock_qap_field_select")
+    if diagram_mode == IGNEOUS_MODES[0]:
+        with st.container(border=True):
+            st.subheader("Input Jumlah Titik / Cacahan (Q, A, P)")
+            c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
+            with c1:
+                q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
+            with c2:
+                a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_a_cnt")
+            with c3:
+                p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_p_cnt")
+            with c4:
+                qap_field_override = st.selectbox("Highlight Bidang QAPF", options=QAP_FIELD_OPTIONS, key="rock_qap_field_select")
 
-        o1, o2, o3 = st.columns([1, 1, 1.2])
-        with o1:
-            show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_show_guides")
-        with o2:
-            point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_point_color")
-        with o3:
-            klas_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_klas_custom")
+            o1, o2, o3 = st.columns([1, 1, 1.2])
+            with o1:
+                show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_show_guides")
+            with o2:
+                point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_point_color")
+            with o3:
+                klas_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_klas_custom")
 
-    total_qap = q_cnt + a_cnt + p_cnt
-    has_qap = total_qap > 0
-    q_pct = (q_cnt / total_qap * 100.0) if has_qap else 0.0
-    a_pct = (a_cnt / total_qap * 100.0) if has_qap else 0.0
-    p_pct = (p_cnt / total_qap * 100.0) if has_qap else 0.0
-    klas_hasil = klas_custom.strip() or (classify_streckeisen_volcanic(q_pct, a_pct, p_pct) if has_qap else "Belum ada data (0)")
+        total_qap = q_cnt + a_cnt + p_cnt
+        has_qap = total_qap > 0
+        q_pct = (q_cnt / total_qap * 100.0) if has_qap else 0.0
+        a_pct = (a_cnt / total_qap * 100.0) if has_qap else 0.0
+        p_pct = (p_cnt / total_qap * 100.0) if has_qap else 0.0
+        klas_hasil = klas_custom.strip() or (classify_streckeisen_volcanic(q_pct, a_pct, p_pct) if has_qap else "Belum ada data (0)")
+        if has_qap:
+            st.session_state["ig_qapf"] = klas_hasil
 
-    if qap_field_override == "Tidak ada (Default)":
-        active_qap_field = "Tidak ada (Default)"
-    elif qap_field_override == "Otomatis (dari input Q, A, P)":
-        active_qap_field = classify_streckeisen_volcanic(q_pct, a_pct, p_pct) if has_qap else "Tidak ada (Default)"
+        if qap_field_override == "Tidak ada (Default)":
+            active_qap_field = "Tidak ada (Default)"
+        elif qap_field_override == "Otomatis (dari input Q, A, P)":
+            active_qap_field = classify_streckeisen_volcanic(q_pct, a_pct, p_pct) if has_qap else "Tidak ada (Default)"
+        else:
+            active_qap_field = qap_field_override
+
+        render_calc_table(
+            "Perhitungan QAP",
+            [("Kuarsa (Q)", q_cnt, q_pct), ("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct)],
+            total_qap,
+            has_qap,
+            f"Klasifikasi QAPF: {klas_hasil}",
+        )
+
+        with st.container(border=True):
+            col_plot, col_meta = st.columns([1.4, 0.8])
+            with col_plot:
+                fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
+                draw_streckeisen_volcanic(
+                    ax,
+                    selected_field=active_qap_field,
+                    show_guides=show_guides and has_qap,
+                    q_val=q_pct if has_qap else None,
+                    a_val=a_pct if has_qap else None,
+                    p_val=p_pct if has_qap else None,
+                )
+                if has_qap:
+                    px, py = qap_to_xy(q_pct, a_pct, p_pct)
+                    ax.scatter([px], [py], s=260, color=point_color, edgecolors="none", zorder=6)
+                    if sample_label.strip():
+                        ax.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+
+                plt.tight_layout()
+                st.pyplot(fig)
+
+                buf = io.BytesIO()
+                fig.savefig(buf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+                suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
+                st.download_button("Unduh Diagram Streckeisen (PNG)", data=buf.getvalue(), file_name=f"streckeisen_{suffix}.png", mime="image/png", key="rock_streckeisen_png")
+                plt.close(fig)
+
+            with col_meta:
+                st.subheader("Rekap Data QAP")
+                summary_df = pd.DataFrame(
+                    {"Komponen": ["Kuarsa (Q)", "Alkali Feldspar (A)", "Plagioklas (P)"], "Cacahan": [q_cnt, a_cnt, p_cnt], "Persentase (%)": [round(q_pct, 2), round(a_pct, 2), round(p_pct, 2)]}
+                )
+                st.dataframe(summary_df, width="stretch", key="rock_streckeisen_table")
+                st.metric("Total Cacahan QAP", f"{total_qap}")
+
+    elif diagram_mode == IGNEOUS_MODES[1]:
+        with st.container(border=True):
+            st.subheader("Input Jumlah Titik / Cacahan (A, P, F)")
+            c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
+            with c1:
+                a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_apf_a_cnt")
+            with c2:
+                p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_apf_p_cnt")
+            with c3:
+                f_cnt = st.number_input("Feldspatoid (F)", min_value=0, value=0, step=1, key="rock_apf_f_cnt")
+            with c4:
+                field_override = st.selectbox("Highlight Bidang A-P-F", options=APF_FIELD_OPTIONS, key="rock_apf_field_select")
+
+            o1, o2, o3, o4 = st.columns([1, 1, 1, 1.2])
+            with o1:
+                show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_apf_show_guides")
+            with o2:
+                flip_apf = st.checkbox("Balik posisi segitiga (runcing di atas)", value=False, key="rock_apf_flip_vertical")
+            with o3:
+                point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_apf_point_color")
+            with o4:
+                klas_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_apf_klas_custom")
+
+        total_apf = a_cnt + p_cnt + f_cnt
+        has_apf = total_apf > 0
+        a_pct = (a_cnt / total_apf * 100.0) if has_apf else 0.0
+        p_pct = (p_cnt / total_apf * 100.0) if has_apf else 0.0
+        f_pct = (f_cnt / total_apf * 100.0) if has_apf else 0.0
+
+        if field_override == "Tidak ada (Default)":
+            active_field = "Tidak ada (Default)"
+        elif field_override == "Otomatis (dari input A, P, F)":
+            active_field = classify_apf_field(a_cnt, p_cnt, f_cnt) if has_apf else "Tidak ada (Default)"
+        else:
+            active_field = field_override
+
+        klas_apf = klas_custom.strip() or (
+            classify_apf_field(a_cnt, p_cnt, f_cnt) if has_apf else (active_field if active_field != "Tidak ada (Default)" else "Belum ada data (0)")
+        )
+        if has_apf:
+            st.session_state["ig_apf"] = klas_apf
+
+        render_calc_table(
+            "Perhitungan A-P-F",
+            [("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct), ("Feldspatoid (F)", f_cnt, f_pct)],
+            total_apf,
+            has_apf,
+            f"Klasifikasi A-P-F: {klas_apf}",
+        )
+
+        with st.container(border=True):
+            col_plot, col_meta = st.columns([1.4, 0.8])
+            with col_plot:
+                fig_low, ax_low = plt.subplots(figsize=(7.8, 7.0), facecolor="white")
+                draw_apf_lower(
+                    ax_low,
+                    selected_field=active_field,
+                    show_guides=show_guides and has_apf,
+                    a_val=a_pct if has_apf else None,
+                    p_val=p_pct if has_apf else None,
+                    f_val=f_pct if has_apf else None,
+                    flip_vertical=flip_apf,
+                )
+                if has_apf:
+                    fx, fy = apf_to_xy(a_pct, p_pct, f_pct, flip_vertical=flip_apf)
+                    ax_low.scatter([fx], [fy], s=240, color=point_color, edgecolors="none", zorder=6)
+                    if sample_label.strip():
+                        dy = 0.032 if flip_apf else -0.032
+                        va_lbl = "bottom" if flip_apf else "top"
+                        ax_low.text(fx, fy + dy, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va=va_lbl, zorder=7)
+
+                plt.tight_layout()
+                st.pyplot(fig_low)
+
+                buf_low = io.BytesIO()
+                fig_low.savefig(buf_low, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+                suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
+                st.download_button("Unduh Segitiga A-P-F (PNG)", data=buf_low.getvalue(), file_name=f"apf_{suffix}.png", mime="image/png", key="rock_apf_lower_png")
+                plt.close(fig_low)
+
+            with col_meta:
+                st.subheader("Rekap Data A-P-F")
+                df_apf = pd.DataFrame(
+                    {"Komponen": ["Alkali Feldspar (A)", "Plagioklas (P)", "Feldspatoid (F)"], "Cacahan": [a_cnt, p_cnt, f_cnt], "Persentase (%)": [round(a_pct, 2), round(p_pct, 2), round(f_pct, 2)]}
+                )
+                st.dataframe(df_apf, width="stretch", key="rock_apf_lower_table")
+                st.metric("Total Cacahan A-P-F", f"{total_apf}")
+
     else:
-        active_qap_field = qap_field_override
+        with st.container(border=True):
+            st.subheader("Input Michel-Lévy (Kembaran Albite)")
+            m1, m2 = st.columns([1, 1.4])
+            with m1:
+                ext_angle = st.number_input("Sudut Pemadaman Maksimum (°)", min_value=0.0, max_value=70.0, value=25.0, step=0.5, key="ml_ext_angle")
+            with m2:
+                ml_branch = st.radio(
+                    "Jika sudut 0°–20° (dua kemungkinan kurva):",
+                    ["Kanan (≥20% An)", "Kiri (<20% An)"],
+                    horizontal=True,
+                    key="ml_branch",
+                )
 
-    render_calc_table(
-        "Perhitungan QAP",
-        [("Kuarsa (Q)", q_cnt, q_pct), ("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct)],
-        total_qap,
-        has_qap,
-        f"Klasifikasi QAPF: {klas_hasil}",
-    )
+        cands = ext_to_an_candidates(ext_angle)
+        an_res = cands[0] if (len(cands) == 2 and ml_branch.startswith("Kiri")) else cands[-1] if len(cands) == 2 else cands[0]
+        plag_name = classify_plagioclase(an_res)
+        st.session_state["ig_an"] = f"An {an_res:.1f}% ({plag_name})"
 
-    with st.container(border=True):
-        col_plot, col_meta = st.columns([1.4, 0.8])
-        with col_plot:
-            fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
-            draw_streckeisen_volcanic(
-                ax,
-                selected_field=active_qap_field,
-                show_guides=show_guides and has_qap,
-                q_val=q_pct if has_qap else None,
-                a_val=a_pct if has_qap else None,
-                p_val=p_pct if has_qap else None,
-            )
-            if has_qap:
-                px, py = qap_to_xy(q_pct, a_pct, p_pct)
-                ax.scatter([px], [py], s=260, color=point_color, edgecolors="none", zorder=6)
-                if sample_label.strip():
-                    ax.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+        with st.container(border=True):
+            col_plot, col_meta = st.columns([1.5, 0.7])
+            with col_plot:
+                fig_ml, ax_ml = plt.subplots(figsize=(9.5, 5.8), facecolor="white")
+                draw_michel_levy(ax_ml, ext_angle=ext_angle, branch=ml_branch)
+                plt.subplots_adjust(bottom=0.20)
+                st.pyplot(fig_ml)
 
-            plt.tight_layout()
-            st.pyplot(fig)
+                buf_ml = io.BytesIO()
+                fig_ml.savefig(buf_ml, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+                suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "michel_levy"
+                st.download_button("Unduh Kurva Michel-Lévy (PNG)", data=buf_ml.getvalue(), file_name=f"michel_levy_{suffix}.png", mime="image/png", key="rock_ml_png")
+                plt.close(fig_ml)
 
-            buf = io.BytesIO()
-            fig.savefig(buf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
-            suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
-            st.download_button(
-                "Unduh Diagram Streckeisen (PNG)",
-                data=buf.getvalue(),
-                file_name=f"streckeisen_{suffix}.png",
-                mime="image/png",
-                key="rock_streckeisen_png",
-            )
-            plt.close(fig)
-
-        with col_meta:
-            st.subheader("Rekap Data QAP")
-            summary_df = pd.DataFrame(
-                {
-                    "Komponen": ["Kuarsa (Q)", "Alkali Feldspar (A)", "Plagioklas (P)"],
-                    "Cacahan": [q_cnt, a_cnt, p_cnt],
-                    "Persentase (%)": [round(q_pct, 2), round(a_pct, 2), round(p_pct, 2)],
-                }
-            )
-            st.dataframe(summary_df, width="stretch", key="rock_streckeisen_table")
-            st.metric("Total Cacahan QAP", f"{total_qap}")
-
-else:
-    with st.container(border=True):
-        st.subheader("Input Jumlah Titik / Cacahan (A, P, F)")
-        c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
-        with c1:
-            a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_apf_a_cnt")
-        with c2:
-            p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_apf_p_cnt")
-        with c3:
-            f_cnt = st.number_input("Feldspatoid (F)", min_value=0, value=0, step=1, key="rock_apf_f_cnt")
-        with c4:
-            field_override = st.selectbox("Highlight Bidang A-P-F", options=APF_FIELD_OPTIONS, key="rock_apf_field_select")
-
-        o1, o2, o3, o4 = st.columns([1, 1, 1, 1.2])
-        with o1:
-            show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_apf_show_guides")
-        with o2:
-            flip_apf = st.checkbox("Balik posisi segitiga (runcing di atas)", value=False, key="rock_apf_flip_vertical")
-        with o3:
-            point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_apf_point_color")
-        with o4:
-            klas_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_apf_klas_custom")
-
-    total_apf = a_cnt + p_cnt + f_cnt
-    has_apf = total_apf > 0
-    a_pct = (a_cnt / total_apf * 100.0) if has_apf else 0.0
-    p_pct = (p_cnt / total_apf * 100.0) if has_apf else 0.0
-    f_pct = (f_cnt / total_apf * 100.0) if has_apf else 0.0
-
-    if field_override == "Tidak ada (Default)":
-        active_field = "Tidak ada (Default)"
-    elif field_override == "Otomatis (dari input A, P, F)":
-        active_field = classify_apf_field(a_cnt, p_cnt, f_cnt) if has_apf else "Tidak ada (Default)"
-    else:
-        active_field = field_override
-
-    klas_apf = klas_custom.strip() or (
-        classify_apf_field(a_cnt, p_cnt, f_cnt) if has_apf else (active_field if active_field != "Tidak ada (Default)" else "Belum ada data (0)")
-    )
-
-    render_calc_table(
-        "Perhitungan A-P-F",
-        [("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct), ("Feldspatoid (F)", f_cnt, f_pct)],
-        total_apf,
-        has_apf,
-        f"Klasifikasi A-P-F: {klas_apf}",
-    )
+            with col_meta:
+                st.subheader("Hasil Plagioklas")
+                st.metric("Sudut Pemadaman", f"{ext_angle:.1f}°")
+                st.metric("Estimasi Anorthite", f"{an_res:.1f}%")
+                st.metric("Seri Plagioklas", plag_name)
 
     with st.container(border=True):
-        col_plot, col_meta = st.columns([1.4, 0.8])
-        with col_plot:
-            fig_low, ax_low = plt.subplots(figsize=(7.8, 7.0), facecolor="white")
-            draw_apf_lower(
-                ax_low,
-                selected_field=active_field,
-                show_guides=show_guides and has_apf,
-                a_val=a_pct if has_apf else None,
-                p_val=p_pct if has_apf else None,
-                f_val=f_pct if has_apf else None,
-                flip_vertical=flip_apf,
-            )
-            if has_apf:
-                fx, fy = apf_to_xy(a_pct, p_pct, f_pct, flip_vertical=flip_apf)
-                ax_low.scatter([fx], [fy], s=240, color=point_color, edgecolors="none", zorder=6)
-                if sample_label.strip():
-                    dy = 0.032 if flip_apf else -0.032
-                    va_lbl = "bottom" if flip_apf else "top"
-                    ax_low.text(fx, fy + dy, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va=va_lbl, zorder=7)
+        st.caption(f"Ringkasan Penamaan Sampel — **{sample_label.strip() or 'Tanpa Label'}**")
+        r1, r2, r3 = st.columns(3)
+        r1.metric("QAPF (Q-A-P)", st.session_state.get("ig_qapf", "—"))
+        r2.metric("A-P-F", st.session_state.get("ig_apf", "—"))
+        r3.metric("Michel-Lévy (%An)", st.session_state.get("ig_an", "—"))
 
-            plt.tight_layout()
-            st.pyplot(fig_low)
+with tab_sedimen:
+    st.info("Siapkan modul klasifikasi Batuan Sedimen di sini (misalnya diagram Q-F-L, Pettijohn, atau Folk).")
 
-            buf_low = io.BytesIO()
-            fig_low.savefig(buf_low, format="png", dpi=300, bbox_inches="tight", facecolor="white")
-            suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
-            st.download_button(
-                "Unduh Segitiga A-P-F (PNG)",
-                data=buf_low.getvalue(),
-                file_name=f"apf_{suffix}.png",
-                mime="image/png",
-                key="rock_apf_lower_png",
-            )
-            plt.close(fig_low)
-
-        with col_meta:
-            st.subheader("Rekap Data A-P-F")
-            df_apf = pd.DataFrame(
-                {
-                    "Komponen": ["Alkali Feldspar (A)", "Plagioklas (P)", "Feldspatoid (F)"],
-                    "Cacahan": [a_cnt, p_cnt, f_cnt],
-                    "Persentase (%)": [round(a_pct, 2), round(p_pct, 2), round(f_pct, 2)],
-                }
-            )
-            st.dataframe(df_apf, width="stretch", key="rock_apf_lower_table")
-            st.metric("Total Cacahan A-P-F", f"{total_apf}")
+with tab_piro:
+    st.info("Siapkan modul klasifikasi Batuan Piroklastik di sini (misalnya Fisher atau Schmid).")
