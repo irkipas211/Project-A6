@@ -416,24 +416,11 @@ def draw_apf_lower(
     ax.text(1.04, fy(0.075), "plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
     ax.text(0.50, fy(-SQRT3_2) - 0.036 * tick_dir, "foid minerals", fontsize=10.5, fontweight="bold", ha="center", va="bottom" if flip_vertical else "top")
 
-    # Label zona F = 0..10%
+    # Label di dalam kotak zona F = 0..10% (termasuk kotak kiri atas dengan font kecil agar pas)
+    ax.text(0.052, fy(-SQRT3_2 * 0.048), "foid-bearing\nalkali\ntrachyte", fontsize=4.6, fontweight="bold", ha="center", va="center", linespacing=0.92, zorder=5)
     ax.text(0.225, fy(-SQRT3_2 * 0.048), "foid-bearing\ntrachyte", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.500, fy(-SQRT3_2 * 0.048), "foid-bearing\nlatite", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.835, fy(-SQRT3_2 * 0.048), "foid-bearing\nandesite/basalt", fontsize=6.6, ha="center", va="center", linespacing=1.05)
-
-    # Leader ke foid-bearing alkali trachyte
-    ax.annotate(
-        "foid-bearing\nalkali trachyte",
-        xy=(0.055, fy(-SQRT3_2 * 0.050)),
-        xytext=(-0.08, fy(-SQRT3_2 * 0.16)),
-        fontsize=6.8,
-        fontweight="bold",
-        ha="right",
-        va="center",
-        linespacing=1.05,
-        arrowprops=dict(arrowstyle="-|>", color="black", lw=1.0, mutation_scale=9, shrinkA=1, shrinkB=1),
-        zorder=5,
-    )
 
     # Label zona tengah (F = 10..60%)
     rot_l = 60 if flip_vertical else -60
