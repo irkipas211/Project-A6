@@ -162,6 +162,10 @@ def get_paper_dims_cm(paper: str, orientation: str) -> tuple[float, float]:
     return (h_cm, w_cm) if orientation == "Landscape" else (w_cm, h_cm)
 
 
+def calc_locked_log_height_cm(total_m: float, ratio_n: int) -> float:
+    return max((max(total_m, 0.0) * 100.0) / max(ratio_n, 1), 1.0)
+
+
 def group_contiguous_spans(df: pd.DataFrame, col: str) -> list[tuple[float, float, str]]:
     """Menggabungkan baris berurutan dengan nilai kolom sama (diabaikan jika kosong)."""
     spans: list[tuple[float, float, str]] = []
@@ -555,7 +559,7 @@ footer_payload = {
     "kredit_footer": ftr_kredit,
 }
 
-# --- HITUNG RENTANG & SKALA ---
+# --- HITUNG RENTANG & SKALA TERUKUR ---
 valid_df = normalize_layers_df(edited_df)
 if len(valid_df) > 0:
     b_series = pd.to_numeric(valid_df["Bottom_m"], errors="coerce").dropna()
@@ -572,26 +576,41 @@ else:
 
 total_m = max(y_max - y_min, 0.1)
 w_cm, h_cm = get_paper_dims_cm(paper_size, orientation)
-usable_h_cm = max(h_cm * 0.68, 5.0)
+header_h_cm = h_cm * 0.14
+footer_h_cm = h_cm * 0.12
 
 if scale_mode == "Otomatis Pas 1 Lembar":
-    eff_ratio = (total_m * 100.0) / usable_h_cm
+    body_h_cm = max(h_cm - header_h_cm - footer_h_cm, 5.0)
+    eff_ratio = (total_m * 100.0) / body_h_cm
     scale_text = f"1 : {eff_ratio:,.0f}".replace(",", ".")
+    export_h_cm = h_cm
 else:
     eff_ratio = float(fixed_ratio)
     scale_text = f"1 : {fixed_ratio:,.0f}".replace(",", ".")
-    capacity_m = (usable_h_cm * eff_ratio) / 100.0
-    if total_m > capacity_m:
+    body_h_cm = calc_locked_log_height_cm(total_m, int(fixed_ratio))
+    export_h_cm = header_h_cm + body_h_cm + footer_h_cm
+    if export_h_cm > h_cm:
         st.warning(
-            f"Total ketebalan {total_m:.2f} m melebihi kapasitas 1 lembar {paper_size} "
-            f"({capacity_m:.2f} m) pada skala {scale_text}."
+            f"Skala {scale_text} membutuhkan tinggi isi ~{body_h_cm:.1f} cm "
+            f"(total ~{export_h_cm:.1f} cm), melebihi tinggi kertas {paper_size} ({h_cm:.1f} cm). "
+            "PDF terukur akan mengikuti tinggi skala; cetak dengan Actual Size / 100%."
         )
 
 notes_wrap = {"A0": 135, "A1": 115, "A2": 98, "A3": 82, "A4": 64}[paper_size]
 
 # --- BUILD FIGURE GABUNGAN ---
-fig_merged = plt.figure(figsize=(w_cm * INCH_PER_CM, h_cm * INCH_PER_CM), facecolor="white")
-gs_m = GridSpec(3, 1, figure=fig_merged, height_ratios=[1.2, 7.8, 1.0], hspace=0.06, left=0.05, right=0.98, top=0.97, bottom=0.03)
+fig_merged = plt.figure(figsize=(w_cm * INCH_PER_CM, export_h_cm * INCH_PER_CM), facecolor="white")
+gs_m = GridSpec(
+    3,
+    1,
+    figure=fig_merged,
+    height_ratios=[header_h_cm, body_h_cm, footer_h_cm],
+    hspace=0.04,
+    left=0.05,
+    right=0.98,
+    top=0.98,
+    bottom=0.02,
+)
 ax_h = fig_merged.add_subplot(gs_m[0, 0])
 draw_header_panel(ax_h, header_payload, paper_size, orientation, scale_text, total_m)
 fig_merged.canvas.draw()
@@ -609,12 +628,12 @@ ax_f = fig_merged.add_subplot(gs_m[2, 0])
 draw_footer_panel(ax_f, footer_payload)
 
 # --- BUILD FIGURE TERPISAH (BERSIH, TANPA AXES TUMPUK) ---
-fig_hdr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, (h_cm * 0.14) * INCH_PER_CM), facecolor="white")
+fig_hdr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, header_h_cm * INCH_PER_CM), facecolor="white")
 ax_hdr_only = fig_hdr_only.add_subplot(111)
 draw_header_panel(ax_hdr_only, header_payload, paper_size, orientation, scale_text, total_m)
 fig_hdr_only.subplots_adjust(left=0.02, right=0.98, top=0.95, bottom=0.05)
 
-fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, max(h_cm * 0.72, 48.0) * INCH_PER_CM), facecolor="white")
+fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, body_h_cm * INCH_PER_CM), facecolor="white")
 body_bbox = fig_body_only.add_axes([0.05, 0.02, 0.93, 0.96]).get_position()
 for _ax in list(fig_body_only.axes):
     _ax.remove()
@@ -629,7 +648,7 @@ render_strat_body_into_bbox(
     notes_wrap_width=notes_wrap,
 )
 
-fig_ftr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, (h_cm * 0.12) * INCH_PER_CM), facecolor="white")
+fig_ftr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, footer_h_cm * INCH_PER_CM), facecolor="white")
 ax_ftr_only = fig_ftr_only.add_subplot(111)
 draw_footer_panel(ax_ftr_only, footer_payload)
 fig_ftr_only.subplots_adjust(left=0.02, right=0.98, top=0.95, bottom=0.05)
