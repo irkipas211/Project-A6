@@ -1004,7 +1004,7 @@ with tab_piro:
             ("Ash (< 2 mm)", ash_cnt, ash_pct),
             ("Lapilli (2–64 mm)", lap_cnt, lap_pct),
             ("Blocks & Bombs (> 64 mm)", blk_cnt, blk_pct),
-      ],
+        ],
         total_piro,
         has_piro,
         f"Klasifikasi Piroklastik: {klas_piro}",
@@ -1020,7 +1020,7 @@ with tab_piro:
                 ash_val=ash_pct if has_piro else None,
                 lap_val=lap_pct if has_piro else None,
                 blk_val=blk_pct if has_piro else None,
-            )[cite: 4]
+            )
             if has_piro:
                 px, py = fisher_to_xy(ash_pct, lap_pct, blk_pct)
                 ax_piro.scatter([px], [py], s=240, color=piro_point_color, edgecolors="black", linewidth=0.8, zorder=6)
@@ -1034,7 +1034,7 @@ with tab_piro:
             fig_piro.savefig(buf_piro, format="png", dpi=300, bbox_inches="tight", facecolor="white")
             suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "fisher_1984"
             st.download_button(
-                "Unduh Diagram Fisher & Schmincke (PNG)",[cite: 4]
+                "Unduh Diagram Fisher & Schmincke (PNG)",
                 data=buf_piro.getvalue(),
                 file_name=f"piroklastik_{suffix}.png",
                 mime="image/png",
@@ -1046,7 +1046,7 @@ with tab_piro:
             st.subheader("Rekap Data Piroklastik")
             df_piro = pd.DataFrame(
                 {
-                    "Fraksi": ["Ash (< 2 mm)", "Lapilli (2–64 mm)", "Blocks & Bombs (> 64 mm)"],[cite: 4]
+                    "Fraksi": ["Ash (< 2 mm)", "Lapilli (2–64 mm)", "Blocks & Bombs (> 64 mm)"],
                     "Cacahan": [ash_cnt, lap_cnt, blk_cnt],
                     "Persentase (%)": [round(ash_pct, 2), round(lap_pct, 2), round(blk_pct, 2)],
                 }
