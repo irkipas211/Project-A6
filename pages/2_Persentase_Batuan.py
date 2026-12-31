@@ -178,7 +178,7 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     ax.text(0.205, SQRT3_2 * 0.025, "Trachyte", fontsize=6.8, fontweight="bold", ha="center", va="center")
     ax.text(0.505, SQRT3_2 * 0.025, "Latite", fontsize=6.8, fontweight="bold", ha="center", va="center")
 
-    # 3 Garis proyeksi merah melewati titik plot
+    # 3 Garis proyeksi merah berhenti tepat di tepi segitiga
     if show_guides and q_val is not None and af_val is not None and p_val is not None:
         total = q_val + af_val + p_val
         if total > 0:
@@ -187,16 +187,14 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
             pn = p_val / total
             px, py = qapf_to_xy(q_val, af_val, p_val)
 
-            # 1. Garis horizontal konstan Q
+            # 1. Garis horizontal konstan Q (berhenti tepat di sisi kiri dan kanan)
             ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [py, py], color="#b22222", linewidth=1.6, zorder=4)
-            # 2. Garis konstan P
+            # 2. Garis konstan P (berhenti tepat di sisi kanan dan alas bawah)
             x_p1, y_p1 = 0.5 + 0.5 * pn, SQRT3_2 * (1.0 - pn)
-            dx_p, dy_p = pn - x_p1, 0.0 - y_p1
-            ax.plot([x_p1, pn + 0.05 * dx_p], [y_p1, 0.0 + 0.05 * dy_p], color="#b22222", linewidth=1.6, zorder=4)
-            # 3. Garis konstan Af
+            ax.plot([x_p1, pn], [y_p1, 0.0], color="#b22222", linewidth=1.6, zorder=4)
+            # 3. Garis konstan Af (berhenti tepat di sisi kiri dan alas bawah)
             x_a1, y_a1 = 0.5 * (1.0 - an), SQRT3_2 * (1.0 - an)
-            dx_a, dy_a = (1.0 - an) - x_a1, 0.0 - y_a1
-            ax.plot([x_a1, (1.0 - an) + 0.05 * dx_a], [y_a1, 0.0 + 0.05 * dy_a], color="#b22222", linewidth=1.6, zorder=4)
+            ax.plot([x_a1, 1.0 - an], [y_a1, 0.0], color="#b22222", linewidth=1.6, zorder=4)
 
     ax.set_xlim(-0.14, 1.14)
     ax.set_ylim(-0.11, SQRT3_2 + 0.09)
