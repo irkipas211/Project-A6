@@ -11,8 +11,8 @@ st.caption("Kelompokkan klasifikasi per litologi lewat tab; di dalam Batuan Beku
 SQRT3_2 = np.sqrt(3.0) / 2.0
 
 IGNEOUS_MODES = [
-    "Segitiga Atas — QAPF Vulkanik (Q-A-P)",
-    "Segitiga Bawah — A-P-F",
+    "Streckeisen (1979) (Q-A-P)",
+    "Streckeisen (1979) (A-P-F)",
     "Michel-Lévy — Plagioklas (%An)",
 ]
 
