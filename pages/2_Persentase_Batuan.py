@@ -75,6 +75,32 @@ PLAG_ROCK_MAP = {
     "Bytownite": "Gabro olivin, Norit, Basal primitif, Anortosit",
     "Anorthite": "Troktolit, Gabro sangat basa, Meteorit akondrit",
 }
+ROCK_ALIASES = {
+    "quartzolite": "granit",
+    "quartz-rich granitoid": "granit",
+    "k-feldspar rhyolite": "riolit",
+    "syeno-rhyolite": "riolit",
+    "monzo-rhyolite": "riolit",
+    "dacite": "dasit",
+    "k-feldspar quartz trachyte": "trakit",
+    "quartz trachyte": "trakit",
+    "quartz latite": "andesit",
+    "k-feldspar trachyte": "trakit",
+    "trachyte": "trakit",
+    "latite": "monzonit",
+    "basalt/andesite": "andesit",
+    "foid-bearing alkali trachyte": "trakit",
+    "foid-bearing trachyte": "trakit",
+    "foid-bearing latite": "andesit",
+    "foid-bearing andesite/basalt": "andesit",
+    "phonolite": "trakit",
+    "tephritic phonolite": "andesit",
+    "phonolitic tephrite": "basal",
+    "tephrite, basanite": "basal",
+    "phonolitic foidite": "gabro",
+    "tephritic foidite": "gabro",
+    "foidite": "gabro",
+}
 
 
 def fmt_id(val: float, decimals: int = 2) -> str:
@@ -796,26 +822,35 @@ with tab_beku:
                 st.metric("Estimasi Anorthite", f"{an_res:.1f}%")
                 st.metric("Seri Plagioklas", plag_name)
 
-        batuan_ml = PLAG_ROCK_MAP.get(plag_name, "-")
-        sudut_teks = f"{ext_angle:g}"
+        batuan_plag_list = [
+            item.strip()
+            for item in PLAG_ROCK_MAP.get(plag_name, "").split(",")
+            if item.strip()
+        ]
+        batuan_plag_str = ", ".join(batuan_plag_list) if batuan_plag_list else "-"
+
         sumber_st = st.session_state.get("ig_streckeisen_source")
         nama_st = st.session_state.get("ig_streckeisen_rock")
 
+        kesimpulan_batuan = batuan_plag_str
         if nama_st and nama_st != "Belum ada data (0)":
-            kalimat_ml = (
-                f"Setelah melakukan analisa dengan diagram Michel-Lévy, ditemukan sudut pemadaman "
-                f"mineral plagioklas yaitu {sudut_teks} derajat, sehingga masuk ke dalam jenis plagioklas "
-                f"**{plag_name}**. Berdasarkan titik plot pada diagram Streckeisen {sumber_st} "
-                f"({nama_st}), maka dapat disimpulkan batuan merupakan **{nama_st}** "
-                f"dengan plagioklas jenis **{plag_name}**."
-            )
-        else:
-            kalimat_ml = (
-                f"Setelah melakukan analisa dengan diagram Michel-Lévy, ditemukan sudut pemadaman "
-                f"mineral plagioklas yaitu {sudut_teks} derajat, sehingga masuk ke dalam jenis plagioklas "
-                f"**{plag_name}**. Maka dapat disimpulkan batuan merupakan **{batuan_ml}** "
-                f"(belum ada titik di segitiga Streckeisen yang diplot)."
-            )
+            st_lower = nama_st.lower().strip()
+            mapped_st = ROCK_ALIASES.get(st_lower, st_lower)
+            matched = [
+                b for b in batuan_plag_list
+                if b.lower() in mapped_st or mapped_st in b.lower()
+            ]
+            if matched:
+                kesimpulan_batuan = f"{nama_st} ({', '.join(matched)})"
+            else:
+                kesimpulan_batuan = f"{batuan_plag_str} — rujukan Streckeisen {sumber_st}: {nama_st}"
+
+        sudut_teks = f"{ext_angle:g}"
+        kalimat_ml = (
+            f"Setelah melakukan analisa dengan diagram Michel Levy, ditemukan sudut pemadaman "
+            f"mineral plagioklas yaitu {sudut_teks} derajat, sehingga masuk ke dalam jenis plagioklas "
+            f"{plag_name}. Maka dapat disimpulkan batuan merupakan {kesimpulan_batuan}."
+        )
         st.info(kalimat_ml)
 
     with st.container(border=True):
