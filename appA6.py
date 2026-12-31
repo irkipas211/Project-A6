@@ -23,7 +23,8 @@ st.title("🧭 Analisis Geologi — Project A6")
 st.caption("Ini Beranda yeee")
 st.markdown("Pilih modul analisis di bawah ini:")
 
-col1, col2 = st.columns(2)
+col1, col2, col3 = st.columns(3)
+
 with col1:
     with st.container(border=True):
         st.subheader("🌹 Rose Diagram")
@@ -40,9 +41,18 @@ with col2:
         st.write(
             "Hitung dan visualisasikan **komposisi/persentase batuan atau mineral** "
             "dari tabel manual maupun unggahan file CSV. Tersedia pilihan grafik "
-            "Bar Chart / Pie Chart serta unduhan hasil PNG/CSV."
+            "Batuan Beku, Sedimen, dan Piroklastik serta unduhan hasil."
         )
         st.page_link("pages/2_Persentase_Batuan.py", label="Buka Persentase Batuan", icon="🪨")
+
+with col3:
+    with st.container(border=True):
+        st.subheader("🧱 Litologi Log")
+        st.write(
+            "Susun **kolom stratigrafi / log pemboran komposit** dengan header, isi, "
+            "dan footer yang bisa diedit, skala kertas A0–A4, serta ekspor PDF/PNG."
+        )
+        st.page_link("pages/3_Litologi_Log.py", label="Buka Litologi Log", icon="🧱")
 
 st.markdown('<div class="footer-spacer"></div>', unsafe_allow_html=True)
 st.info("Jika Mau Request DM ajah Ig @ir.kipas21")
