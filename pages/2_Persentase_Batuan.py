@@ -224,7 +224,6 @@ def draw_apf_base(ax, show_guides: bool, a_val=None, p_val=None, f_val=None):
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
 
-    # Grid garis 20%, 40%, 60%, 80% halus sebagai panduan baca terner
     for frac in [0.2, 0.4, 0.6, 0.8]:
         ax.plot([0.5 * frac, 1.0 - 0.5 * frac], [SQRT3_2 * frac, SQRT3_2 * frac], color="#bbbbbb", linewidth=0.8, zorder=1)
         ax.plot([frac, 0.5 * frac], [0.0, SQRT3_2 * frac], color="#bbbbbb", linewidth=0.8, zorder=1)
@@ -416,22 +415,24 @@ with tab_qapf:
     )
 
 with tab_apf:
-    a1, a2, a3, a4 = st.columns([1, 1, 1, 1.3])
-    with a1:
-        a_apf = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_apf_a")
-    with a2:
-        p_apf = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_apf_p")
-    with a3:
-        f_apf = st.number_input("Feldspatoid (F)", min_value=0, value=0, step=1, key="rock_apf_f")
-    with a4:
-        sample_apf = st.text_input("Label Sampel (opsional)", value="", key="rock_apf_sample")
-        klas_apf = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_apf_klas")
+    with st.container(border=True):
+        st.subheader("Input A-P-F")
+        a1, a2, a3, a4 = st.columns([1, 1, 1, 1.3])
+        with a1:
+            a_apf = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_apf_a")
+        with a2:
+            p_apf = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_apf_p")
+        with a3:
+            f_apf = st.number_input("Feldspatoid (F)", min_value=0, value=0, step=1, key="rock_apf_f")
+        with a4:
+            sample_apf = st.text_input("Label Sampel (opsional)", value="", key="rock_apf_sample")
+            klas_apf = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_apf_klas")
 
-    opt_a1, opt_a2 = st.columns([1, 1])
-    with opt_a1:
-        guides_apf = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_apf_guides")
-    with opt_a2:
-        color_apf = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_apf_color")
+        opt_a1, opt_a2 = st.columns([1, 1])
+        with opt_a1:
+            guides_apf = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_apf_guides")
+        with opt_a2:
+            color_apf = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_apf_color")
 
     total_apf = a_apf + p_apf + f_apf
     has_apf = total_apf > 0
@@ -444,52 +445,52 @@ with tab_apf:
         a_apf_pct = p_apf_pct = f_apf_pct = 0.0
         klas_apf_hasil = klas_apf.strip() or "Belum ada data (0)"
 
-    # Segitiga A-P-F di atas
-    col_apf_plot, col_apf_meta = st.columns([1.4, 0.8])
-    with col_apf_plot:
-        fig_apf, ax_apf = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
-        draw_apf_base(
-            ax_apf,
-            show_guides=guides_apf and has_apf,
-            a_val=a_apf_pct if has_apf else None,
-            p_val=p_apf_pct if has_apf else None,
-            f_val=f_apf_pct if has_apf else None,
+    with st.container(border=True):
+        col_apf_plot, col_apf_meta = st.columns([1.4, 0.8])
+        with col_apf_plot:
+            fig_apf, ax_apf = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
+            draw_apf_base(
+                ax_apf,
+                show_guides=guides_apf and has_apf,
+                a_val=a_apf_pct if has_apf else None,
+                p_val=p_apf_pct if has_apf else None,
+                f_val=f_apf_pct if has_apf else None,
+            )
+            if has_apf:
+                px, py = ternary_to_xy(p_apf_pct, f_apf_pct, a_apf_pct)
+                ax_apf.scatter([px], [py], s=260, color=color_apf, edgecolors="none", zorder=6)
+                if sample_apf.strip():
+                    ax_apf.text(px, py + 0.032, sample_apf.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+            plt.tight_layout()
+            st.pyplot(fig_apf)
+
+            buf_apf = io.BytesIO()
+            fig_apf.savefig(buf_apf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+            suffix_apf = sample_apf.strip().replace(" ", "_") if sample_apf.strip() else "plot"
+            st.download_button("Unduh Diagram A-P-F (PNG)", data=buf_apf.getvalue(), file_name=f"apf_{suffix_apf}.png", mime="image/png", key="rock_apf_png")
+            plt.close(fig_apf)
+
+        with col_apf_meta:
+            st.subheader("Rekap Data A-P-F")
+            df_apf = pd.DataFrame(
+                {
+                    "Komponen": ["Alkali Feldspar (A)", "Plagioklas (P)", "Feldspatoid (F)"],
+                    "Input": [a_apf, p_apf, f_apf],
+                    "Persentase (%)": [round(a_apf_pct, 2), round(p_apf_pct, 2), round(f_apf_pct, 2)],
+                }
+            )
+            st.dataframe(df_apf, width="stretch", key="rock_apf_table")
+            st.metric("Total Input", f"{total_apf}")
+
+    with st.container(border=True):
+        render_calc_table(
+            title="Perhitungan A-P-F",
+            rows=[
+                ("Alkali Feldspar (A)", a_apf, a_apf_pct),
+                ("Plagioklas (P)", p_apf, p_apf_pct),
+                ("Feldspatoid (F)", f_apf, f_apf_pct),
+            ],
+            total_cnt=total_apf,
+            has_data=has_apf,
+            footer_text=f"Klasifikasi: {klas_apf_hasil}",
         )
-        if has_apf:
-            px, py = ternary_to_xy(p_apf_pct, f_apf_pct, a_apf_pct)
-            ax_apf.scatter([px], [py], s=260, color=color_apf, edgecolors="none", zorder=6)
-            if sample_apf.strip():
-                ax_apf.text(px, py + 0.032, sample_apf.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
-        plt.tight_layout()
-        st.pyplot(fig_apf)
-
-        buf_apf = io.BytesIO()
-        fig_apf.savefig(buf_apf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
-        suffix_apf = sample_apf.strip().replace(" ", "_") if sample_apf.strip() else "plot"
-        st.download_button("Unduh Diagram A-P-F (PNG)", data=buf_apf.getvalue(), file_name=f"apf_{suffix_apf}.png", mime="image/png", key="rock_apf_png")
-        plt.close(fig_apf)
-
-    with col_apf_meta:
-        st.subheader("Rekap Data A-P-F")
-        df_apf = pd.DataFrame(
-            {
-                "Komponen": ["Alkali Feldspar (A)", "Plagioklas (P)", "Feldspatoid (F)"],
-                "Input": [a_apf, p_apf, f_apf],
-                "Persentase (%)": [round(a_apf_pct, 2), round(p_apf_pct, 2), round(f_apf_pct, 2)],
-            }
-        )
-        st.dataframe(df_apf, width="stretch", key="rock_apf_table")
-        st.metric("Total Input", f"{total_apf}")
-
-    # Tabel perhitungan A, P, F di bawah segitiga
-    render_calc_table(
-        title="Perhitungan A-P-F",
-        rows=[
-            ("Alkali Feldspar (A)", a_apf, a_apf_pct),
-            ("Plagioklas (P)", p_apf, p_apf_pct),
-            ("Feldspatoid (F)", f_apf, f_apf_pct),
-        ],
-        total_cnt=total_apf,
-        has_data=has_apf,
-        footer_text=f"Klasifikasi: {klas_apf_hasil}",
-    )
