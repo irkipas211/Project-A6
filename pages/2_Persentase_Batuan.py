@@ -412,9 +412,9 @@ def draw_apf_lower(
         ax.text(xb, fy(0.0) + 0.022 * tick_dir, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va=va_base)
 
     # Label sudut
-    ax.text(-0.04, fy(0.075), "alkali\nfeldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
-    ax.text(1.04, fy(0.075), "plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
-    ax.text(0.50, fy(-SQRT3_2) - 0.036 * tick_dir, "foid minerals", fontsize=10.5, fontweight="bold", ha="center", va="bottom" if flip_vertical else "top")
+    ax.text(-0.04, fy(0.075), "K-Feldspar", fontsize=10.5, fontweight="bold", ha="right", va="center", linespacing=1.05)
+    ax.text(1.04, fy(0.075), "Plagioclase", fontsize=10.5, fontweight="bold", ha="left", va="center")
+    ax.text(0.50, fy(-SQRT3_2) - 0.036 * tick_dir, "Foid Minerals", fontsize=10.5, fontweight="bold", ha="center", va="bottom" if flip_vertical else "top")
 
     # Label di dalam kotak zona F = 0..10% (termasuk kotak kiri atas dengan font kecil agar pas)
     ax.text(0.078, fy(-SQRT3_2 * 0.050), "foid-bearing\nalkali\ntrachyte", fontsize=3.8, fontweight="bold", ha="center", va="center", linespacing=0.9, zorder=5)
