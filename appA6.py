@@ -17,6 +17,7 @@ st.markdown(
 )
 
 st.title("🧭 Analisis Geologi — Project A6")
+st.caption("Ini Beranda yeee")
 st.markdown("Pilih modul analisis di bawah ini:")
 
 col1, col2 = st.columns(2)
@@ -27,7 +28,7 @@ with col1:
             "Buat diagram mawar (Rose Diagram) dari data **strike & dip** (minimal 25 data). "
             "Mendukung input manual atau CSV, gradasi rata-rata dip, label sudut (0°–360°) "
             "atau mata angin (N, E, S, W), serta ekspor PNG/CSV."
-                )
+        )
         st.page_link("pages/1_Rose_Diagram.py", label="Buka Rose Diagram", icon="🌹")
 
 with col2:
@@ -39,3 +40,8 @@ with col2:
             "Bar Chart / Pie Chart serta unduhan hasil PNG/CSV."
         )
         st.page_link("pages/2_Persentase_Batuan.py", label="Buka Persentase Batuan", icon="🪨")
+
+st.info("Jika Mau Request DM ajah Ig @ir.kipas21")
+
+st.divider()
+st.caption("App ini dibuat Oleh Kelompok A6 TIMD 2025 - Modify by Irfan")
