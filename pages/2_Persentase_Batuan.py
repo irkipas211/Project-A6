@@ -234,28 +234,30 @@ else:
     p_pct = 0.0
     klasifikasi_hasil = klasifikasi_custom.strip() or "Belum ada data (0)"
 
-# Tabel Perhitungan bergaya rujukan
+# Tabel Perhitungan mengikuti tema Light / Dark Mode Streamlit
 st.markdown(
     """
     <style>
         .qap-table {
             width: 100%;
             border-collapse: collapse;
-            background: #0b0d10;
-            color: #ffffff;
+            background-color: var(--background-color, transparent);
+            color: var(--text-color, inherit);
             font-size: 1rem;
-            border: 1.5px solid #ffffff;
+            border: 1.5px solid rgba(128, 128, 128, 0.55);
+            border-color: color-mix(in srgb, var(--text-color, currentColor) 45%, transparent);
             margin-bottom: 1rem;
         }
         .qap-table th, .qap-table td {
-            border: 1px solid #ffffff;
+            border: 1px solid rgba(128, 128, 128, 0.45);
+            border-color: color-mix(in srgb, var(--text-color, currentColor) 35%, transparent);
             padding: 10px 14px;
             vertical-align: middle;
         }
         .qap-header {
             text-align: center;
             font-weight: 700;
-            background: #14181f;
+            background-color: var(--secondary-background-color, rgba(128, 128, 128, 0.12));
         }
         .qap-label {
             font-weight: 700;
@@ -274,7 +276,7 @@ st.markdown(
             vertical-align: middle;
         }
         .qap-num {
-            border-bottom: 1px solid #ffffff;
+            border-bottom: 1px solid currentColor;
             padding: 0 6px 2px 6px;
         }
         .qap-den {
