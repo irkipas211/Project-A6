@@ -172,6 +172,20 @@ def fisher_to_xy(ash_pct: float, lapilli_pct: float, block_pct: float):
     return x, y
 
 
+def schmid_to_xy(vitric_pct: float, lithic_pct: float, crystal_pct: float):
+    # Puncak (0.5, SQRT3_2) = Pumis, Fragmen Gelas
+    # Kiri bawah (0, 0) = Fragmen Batuan (ditukar dengan kristal)
+    # Kanan bawah (1, 0) = Fragmen Kristal (ditukar dengan batuan)
+    total = vitric_pct + lithic_pct + crystal_pct
+    if total <= 0:
+        return 0.5, SQRT3_2 / 3.0
+    vn = vitric_pct / total
+    cn = crystal_pct / total
+    x = cn + 0.5 * vn
+    y = SQRT3_2 * vn
+    return x, y
+
+
 def _ratio_line_x(r: float, q_frac: float) -> float:
     t = q_frac / 0.60
     return (1.0 - t) * r + t * (0.3 + 0.4 * r)
@@ -285,6 +299,23 @@ def classify_fisher_1984(ash_pct: float, lapilli_pct: float, block_pct: float) -
     if lap_ratio <= 30.0:
         return "Tuff"
     return "Lapilli Tuff"
+
+
+def classify_schmid_1981(vitric_pct: float, lithic_pct: float, crystal_pct: float) -> str:
+    total = vitric_pct + lithic_pct + crystal_pct
+    if total <= 0:
+        return "Belum ada data (0)"
+    vn = (vitric_pct / total) * 100.0
+    ln = (lithic_pct / total) * 100.0
+    cn = (crystal_pct / total) * 100.0
+
+    if vn >= 50.0:
+        return "Tuf Vitrik"
+    if ln >= 50.0:
+        return "Tuf Lithik"
+    if cn >= 50.0:
+        return "Tuf Kristal"
+    return "Tuf Campuran"
 
 
 def ext_to_an_candidates(ext_angle: float) -> list[float]:
@@ -640,6 +671,47 @@ def draw_fisher_1984(ax, show_guides: bool = True, ash_val=None, lap_val=None, b
     ax.axis("off")
 
 
+def draw_schmid_1981(ax, show_guides: bool = True, v_val=None, l_val=None, c_val=None):
+    """Segitiga Schmid (1981) runcing di atas, tanpa warna latar, angka tanpa %, tukar Lithik & Kristal."""
+    tri_x = [0.0, 1.0, 0.5, 0.0]
+    tri_y = [0.0, 0.0, SQRT3_2, 0.0]
+    ax.plot(tri_x, tri_y, color="black", linewidth=2.0, zorder=3)
+
+    cx, cy = 0.5, SQRT3_2 / 3.0
+    mid_left = (0.25, 0.5 * SQRT3_2)
+    mid_right = (0.75, 0.5 * SQRT3_2)
+    mid_bottom = (0.5, 0.0)
+
+    ax.plot([cx, mid_left[0]], [cy, mid_left[1]], color="black", linewidth=1.6, zorder=2)
+    ax.plot([cx, mid_right[0]], [cy, mid_right[1]], color="black", linewidth=1.6, zorder=2)
+    ax.plot([cx, mid_bottom[0]], [cy, mid_bottom[1]], color="black", linewidth=1.6, zorder=2)
+
+    ax.text(mid_left[0] - 0.03, mid_left[1], "50", fontsize=10.5, fontweight="bold", ha="right", va="center")
+    ax.text(mid_right[0] + 0.03, mid_right[1], "50", fontsize=10.5, fontweight="bold", ha="left", va="center")
+    ax.text(mid_bottom[0], mid_bottom[1] - 0.025, "50", fontsize=10.5, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.50, SQRT3_2 + 0.035, "Pumis, Fragmen Gelas", fontsize=11.5, fontweight="bold", ha="center", va="bottom")
+    ax.text(-0.02, -0.055, "Fragmen Batuan", fontsize=11, fontweight="bold", ha="center", va="top")
+    ax.text(1.02, -0.055, "Fragmen Kristal", fontsize=11, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.50, SQRT3_2 * 0.62, "Tuf Vitrik", fontsize=10.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.27, SQRT3_2 * 0.22, "Tuf Lithik", fontsize=10.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.73, SQRT3_2 * 0.22, "Tuf Kristal", fontsize=10.5, fontweight="bold", ha="center", va="center")
+
+    if show_guides and v_val is not None and l_val is not None and c_val is not None:
+        total = v_val + l_val + c_val
+        if total > 0:
+            vn, ln, cn = v_val / total, l_val / total, c_val / total
+            ax.plot([0.5 * vn, 1.0 - 0.5 * vn], [SQRT3_2 * vn, SQRT3_2 * vn], color="#b22222", linewidth=1.5, zorder=4)
+            ax.plot([0.5 + 0.5 * cn, cn], [SQRT3_2 * (1.0 - cn), 0.0], color="#b22222", linewidth=1.5, zorder=4)
+            ax.plot([0.5 * (1.0 - ln), 1.0 - ln], [SQRT3_2 * (1.0 - ln), 0.0], color="#b22222", linewidth=1.5, zorder=4)
+
+    ax.set_xlim(-0.20, 1.20)
+    ax.set_ylim(-0.12, SQRT3_2 + 0.14)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+
 def render_calc_table(title: str, rows: list[tuple[str, int, float]], total_cnt: int, has_data: bool, footer_text: str):
     body_rows = "".join(
         f"<tr><td class='qap-label'>{lbl}</td><td class='qap-calc'>"
@@ -974,83 +1046,175 @@ with tab_sedimen:
     st.info("Siapkan modul klasifikasi Batuan Sedimen di sini (misalnya diagram Q-F-L, Pettijohn, atau Folk).")
 
 with tab_piro:
-    with st.container(border=True):
-        st.subheader("Input Persentase / Cacahan — Fisher & Schmincke (1984)")
-        p1, p2, p3 = st.columns(3)
-        with p1:
-            lap_cnt = st.number_input("Lapilli (2–64 mm)", min_value=0, value=0, step=1, key="piro_lap_cnt")
-        with p2:
-            ash_cnt = st.number_input("Ash (< 2 mm)", min_value=0, value=0, step=1, key="piro_ash_cnt")
-        with p3:
-            blk_cnt = st.number_input("Blocks & Bombs (> 64 mm)", min_value=0, value=0, step=1, key="piro_blk_cnt")
-
-        po1, po2, po3 = st.columns([1, 1, 1.2])
-        with po1:
-            show_piro_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="piro_show_guides")
-        with po2:
-            piro_point_color = st.color_picker("Warna Titik Plot", value="#ff0000", key="piro_point_color")
-        with po3:
-            piro_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="piro_klas_custom")
-
-    total_piro = ash_cnt + lap_cnt + blk_cnt
-    has_piro = total_piro > 0
-    ash_pct = (ash_cnt / total_piro * 100.0) if has_piro else 0.0
-    lap_pct = (lap_cnt / total_piro * 100.0) if has_piro else 0.0
-    blk_pct = (blk_cnt / total_piro * 100.0) if has_piro else 0.0
-    klas_piro = piro_custom.strip() or (classify_fisher_1984(ash_pct, lap_pct, blk_pct) if has_piro else "Belum ada data (0)")
-
-    render_calc_table(
-        "Perhitungan Fisher & Schmincke (1984)",
-        [
-            ("Lapilli (2–64 mm)", lap_cnt, lap_pct),
-            ("Ash (< 2 mm)", ash_cnt, ash_pct),
-            ("Blocks & Bombs (> 64 mm)", blk_cnt, blk_pct),
-        ],
-        total_piro,
-        has_piro,
-        f"Klasifikasi Piroklastik: {klas_piro}",
+    piro_page = st.radio(
+        "Halaman Piroklastik",
+        options=["Fisher & Schmincke (1984)", "Schmid (1981)"],
+        horizontal=True,
+        key="piro_page_select",
     )
 
-    with st.container(border=True):
-        col_plot, col_meta = st.columns([1.4, 0.8])
-        with col_plot:
-            fig_piro, ax_piro = plt.subplots(figsize=(7.6, 7.0), facecolor="white")
-            draw_fisher_1984(
-                ax_piro,
-                show_guides=show_piro_guides and has_piro,
-                ash_val=ash_pct if has_piro else None,
-                lap_val=lap_pct if has_piro else None,
-                blk_val=blk_pct if has_piro else None,
-            )
-            if has_piro:
-                px, py = fisher_to_xy(ash_pct, lap_pct, blk_pct)
-                ax_piro.scatter([px], [py], s=240, color=piro_point_color, edgecolors="black", linewidth=0.8, zorder=6)
-                if sample_label.strip():
-                    ax_piro.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+    if piro_page == "Fisher & Schmincke (1984)":
+        with st.container(border=True):
+            st.subheader("Input Persentase / Cacahan — Fisher & Schmincke (1984)")
+            p1, p2, p3 = st.columns(3)
+            with p1:
+                lap_cnt = st.number_input("Lapilli (2–64 mm)", min_value=0, value=0, step=1, key="piro_fisher_lap_cnt")
+            with p2:
+                ash_cnt = st.number_input("Ash (< 2 mm)", min_value=0, value=0, step=1, key="piro_fisher_ash_cnt")
+            with p3:
+                blk_cnt = st.number_input("Blocks & Bombs (> 64 mm)", min_value=0, value=0, step=1, key="piro_fisher_blk_cnt")
 
-            plt.tight_layout()
-            st.pyplot(fig_piro)
+            po1, po2, po3 = st.columns([1, 1, 1.2])
+            with po1:
+                show_piro_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="piro_fisher_show_guides")
+            with po2:
+                piro_point_color = st.color_picker("Warna Titik Plot", value="#ff0000", key="piro_fisher_point_color")
+            with po3:
+                piro_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="piro_fisher_klas_custom")
 
-            buf_piro = io.BytesIO()
-            fig_piro.savefig(buf_piro, format="png", dpi=300, bbox_inches="tight", facecolor="white")
-            suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "fisher_1984"
-            st.download_button(
-                "Unduh Diagram Fisher & Schmincke (PNG)",
-                data=buf_piro.getvalue(),
-                file_name=f"piroklastik_{suffix}.png",
-                mime="image/png",
-                key="rock_piro_png",
-            )
-            plt.close(fig_piro)
+        total_piro = ash_cnt + lap_cnt + blk_cnt
+        has_piro = total_piro > 0
+        ash_pct = (ash_cnt / total_piro * 100.0) if has_piro else 0.0
+        lap_pct = (lap_cnt / total_piro * 100.0) if has_piro else 0.0
+        blk_pct = (blk_cnt / total_piro * 100.0) if has_piro else 0.0
+        klas_piro = piro_custom.strip() or (classify_fisher_1984(ash_pct, lap_pct, blk_pct) if has_piro else "Belum ada data (0)")
 
-        with col_meta:
-            st.subheader("Rekap Data Piroklastik")
-            df_piro = pd.DataFrame(
-                {
-                    "Fraksi": ["Lapilli (2–64 mm)", "Ash (< 2 mm)", "Blocks & Bombs (> 64 mm)"],
-                    "Cacahan": [lap_cnt, ash_cnt, blk_cnt],
-                    "Persentase (%)": [round(lap_pct, 2), round(ash_pct, 2), round(blk_pct, 2)],
-                }
-            )
-            st.dataframe(df_piro, width="stretch", key="rock_piro_table")
-            st.metric("Total Cacahan", f"{total_piro}")
+        render_calc_table(
+            "Perhitungan Fisher & Schmincke (1984)",
+            [
+                ("Lapilli (2–64 mm)", lap_cnt, lap_pct),
+                ("Ash (< 2 mm)", ash_cnt, ash_pct),
+                ("Blocks & Bombs (> 64 mm)", blk_cnt, blk_pct),
+            ],
+            total_piro,
+            has_piro,
+            f"Klasifikasi Piroklastik: {klas_piro}",
+        )
+
+        with st.container(border=True):
+            col_plot, col_meta = st.columns([1.4, 0.8])
+            with col_plot:
+                fig_piro, ax_piro = plt.subplots(figsize=(7.6, 7.0), facecolor="white")
+                draw_fisher_1984(
+                    ax_piro,
+                    show_guides=show_piro_guides and has_piro,
+                    ash_val=ash_pct if has_piro else None,
+                    lap_val=lap_pct if has_piro else None,
+                    blk_val=blk_pct if has_piro else None,
+                )
+                if has_piro:
+                    px, py = fisher_to_xy(ash_pct, lap_pct, blk_pct)
+                    ax_piro.scatter([px], [py], s=240, color=piro_point_color, edgecolors="black", linewidth=0.8, zorder=6)
+                    if sample_label.strip():
+                        ax_piro.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+
+                plt.tight_layout()
+                st.pyplot(fig_piro)
+
+                buf_piro = io.BytesIO()
+                fig_piro.savefig(buf_piro, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+                suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "fisher_1984"
+                st.download_button(
+                    "Unduh Diagram Fisher & Schmincke (PNG)",
+                    data=buf_piro.getvalue(),
+                    file_name=f"piroklastik_{suffix}.png",
+                    mime="image/png",
+                    key="rock_piro_fisher_png",
+                )
+                plt.close(fig_piro)
+
+            with col_meta:
+                st.subheader("Rekap Data Piroklastik")
+                df_piro = pd.DataFrame(
+                    {
+                        "Fraksi": ["Lapilli (2–64 mm)", "Ash (< 2 mm)", "Blocks & Bombs (> 64 mm)"],
+                        "Cacahan": [lap_cnt, ash_cnt, blk_cnt],
+                        "Persentase (%)": [round(lap_pct, 2), round(ash_pct, 2), round(blk_pct, 2)],
+                    }
+                )
+                st.dataframe(df_piro, width="stretch", key="rock_piro_fisher_table")
+                st.metric("Total Cacahan", f"{total_piro}")
+
+    else:
+        with st.container(border=True):
+            st.subheader("Input Persentase / Cacahan — Schmid (1981)")
+            s1, s2, s3 = st.columns(3)
+            with s1:
+                lith_cnt = st.number_input("Fragmen Batuan", min_value=0, value=0, step=1, key="piro_schmid_lith_cnt")
+            with s2:
+                crys_cnt = st.number_input("Fragmen Kristal", min_value=0, value=0, step=1, key="piro_schmid_crys_cnt")
+            with s3:
+                vitr_cnt = st.number_input("Pumis, Fragmen Gelas", min_value=0, value=0, step=1, key="piro_schmid_vitr_cnt")
+
+            so1, so2, so3 = st.columns([1, 1, 1.2])
+            with so1:
+                show_schmid_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="piro_schmid_show_guides")
+            with so2:
+                schmid_point_color = st.color_picker("Warna Titik Plot", value="#ff0000", key="piro_schmid_point_color")
+            with so3:
+                schmid_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="piro_schmid_klas_custom")
+
+        total_schmid = lith_cnt + crys_cnt + vitr_cnt
+        has_schmid = total_schmid > 0
+        lith_pct = (lith_cnt / total_schmid * 100.0) if has_schmid else 0.0
+        crys_pct = (crys_cnt / total_schmid * 100.0) if has_schmid else 0.0
+        vitr_pct = (vitr_cnt / total_schmid * 100.0) if has_schmid else 0.0
+        klas_schmid = schmid_custom.strip() or (
+            classify_schmid_1981(vitr_pct, lith_pct, crys_pct) if has_schmid else "Belum ada data (0)"
+        )
+
+        render_calc_table(
+            "Perhitungan Schmid (1981)",
+            [
+                ("Fragmen Batuan", lith_cnt, lith_pct),
+                ("Fragmen Kristal", crys_cnt, crys_pct),
+                ("Pumis, Fragmen Gelas", vitr_cnt, vitr_pct),
+            ],
+            total_schmid,
+            has_schmid,
+            f"Klasifikasi Piroklastik: {klas_schmid}",
+        )
+
+        with st.container(border=True):
+            col_plot, col_meta = st.columns([1.4, 0.8])
+            with col_plot:
+                fig_sch, ax_sch = plt.subplots(figsize=(7.6, 7.0), facecolor="white")
+                draw_schmid_1981(
+                    ax_sch,
+                    show_guides=show_schmid_guides and has_schmid,
+                    v_val=vitr_pct if has_schmid else None,
+                    l_val=lith_pct if has_schmid else None,
+                    c_val=crys_pct if has_schmid else None,
+                )
+                if has_schmid:
+                    px, py = schmid_to_xy(vitr_pct, lith_pct, crys_pct)
+                    ax_sch.scatter([px], [py], s=240, color=schmid_point_color, edgecolors="black", linewidth=0.8, zorder=6)
+                    if sample_label.strip():
+                        ax_sch.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+
+                plt.tight_layout()
+                st.pyplot(fig_sch)
+
+                buf_sch = io.BytesIO()
+                fig_sch.savefig(buf_sch, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+                suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "schmid_1981"
+                st.download_button(
+                    "Unduh Diagram Schmid (PNG)",
+                    data=buf_sch.getvalue(),
+                    file_name=f"piroklastik_{suffix}.png",
+                    mime="image/png",
+                    key="rock_piro_schmid_png",
+                )
+                plt.close(fig_sch)
+
+            with col_meta:
+                st.subheader("Rekap Data Schmid")
+                df_sch = pd.DataFrame(
+                    {
+                        "Komponen": ["Fragmen Batuan", "Fragmen Kristal", "Pumis, Fragmen Gelas"],
+                        "Cacahan": [lith_cnt, crys_cnt, vitr_cnt],
+                        "Persentase (%)": [round(lith_pct, 2), round(crys_pct, 2), round(vitr_pct, 2)],
+                    }
+                )
+                st.dataframe(df_sch, width="stretch", key="rock_piro_schmid_table")
+                st.metric("Total Cacahan", f"{total_schmid}")
