@@ -16,36 +16,39 @@ def fmt_id(val: float, decimals: int = 2) -> str:
 
 
 def classify_qap_volcanic(q_pct: float, a_pct: float, p_pct: float) -> str:
+    if q_pct > 90:
+        return "Quartzolite"
     if q_pct > 60:
-        return "Batuan kaya kuarsa (> 60% Q)"
+        return "Quartz-rich granitoid / Batuan kaya kuarsa"
+
     denom = a_pct + p_pct
     p_ratio = (p_pct / denom * 100.0) if denom > 0 else 0.0
 
     if q_pct >= 20:
         if p_ratio < 10:
-            return "Alkali feldspar rhyolite"
+            return "K-feldspar rhyolite"
         if p_ratio < 35:
-            return "Rhyolite (Syeno- / Monzo-rhyolite)"
+            return "Syeno-rhyolite"
         if p_ratio < 65:
-            return "Rhyodacite"
+            return "Monzo-rhyolite"
         return "Dacite"
 
     if q_pct >= 5:
         if p_ratio < 10:
-            return "Alkali feldspar quartz trachyte"
+            return "K-Feldspar quartz trachyte"
         if p_ratio < 35:
             return "Quartz trachyte"
         if p_ratio < 65:
             return "Quartz latite"
-        return "Quartz andesite / Quartz basalt"
+        return "Basalt/Andesite"
 
     if p_ratio < 10:
-        return "Alkali feldspar trachyte"
+        return "K-Feldspar trachyte"
     if p_ratio < 35:
         return "Trachyte"
     if p_ratio < 65:
         return "Latite"
-    return "Basalt / Andesite"
+    return "Basalt/Andesite"
 
 
 def qapf_to_xy(q: float, af: float, p: float):
@@ -63,64 +66,72 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     # Segitiga utama (Af kiri bawah [0,0], P kanan bawah [1,0], Q atas [0.5, sqrt(3)/2])
     tri_x = [0.0, 1.0, 0.5, 0.0]
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
-    ax.plot(tri_x, tri_y, color="black", linewidth=2.0)
+    ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
 
-    # Garis horizontal Q = 20% dan Q = 60%
-    for q_pct in [20, 60]:
+    # Garis horizontal Q = 5%, 20%, 60%, 90%
+    for q_pct, lw in [(5, 1.2), (20, 1.4), (60, 1.5), (90, 1.2)]:
         q_frac = q_pct / 100.0
         y_line = SQRT3_2 * q_frac
         x_left = 0.5 * q_frac
         x_right = 1.0 - 0.5 * q_frac
-        ax.plot([x_left, x_right], [y_line, y_line], color="black", linewidth=1.3)
+        ax.plot([x_left, x_right], [y_line, y_line], color="black", linewidth=lw, zorder=2)
 
-    # Garis pembagi Af / P (rasio P/(P+Af) = 0.10, 0.35, 0.65, 0.90) pada zona Q <= 60%
+    # Garis pembagi rasio P/(P+Af) = 0.10, 0.35, 0.65, 0.90 (dari Q=0% sampai Q=60%)
     for r in [0.10, 0.35, 0.65, 0.90]:
         x0, y0 = r, 0.0
         x1, y1 = 0.3 + 0.4 * r, 0.6 * SQRT3_2
-        ax.plot([x0, x1], [y0, y1], color="black", linewidth=1.2)
-
-    # Garis batas bawah Q ~ 5% pada zona Trachyte / Latite
-    q_sub = 0.05
-    y_sub = SQRT3_2 * q_sub
-    x_sub_l = 0.5 * q_sub
-    x_sub_r = 0.5 * q_sub + 0.65 * (1.0 - q_sub)
-    ax.plot([x_sub_l, x_sub_r], [y_sub, y_sub], color="black", linewidth=1.0)
+        ax.plot([x0, x1], [y0, y1], color="black", linewidth=1.3, zorder=2)
 
     # Tick marks & angka 10..90 di ketiga sisi
     for t in range(10, 100, 10):
         f = t / 100.0
 
-        # Sisi kiri (Q naik dari bawah ke atas)
+        # Sisi kiri (Q naik 10..90 dari bawah ke atas)
         xl, yl = 0.5 * f, SQRT3_2 * f
-        ax.plot([xl, xl - 0.015], [yl, yl + 0.008], color="black", linewidth=0.9)
-        ax.text(xl - 0.025, yl, f"{t}", fontsize=8.5, ha="right", va="center")
+        ax.plot([xl, xl - 0.012], [yl, yl + 0.006], color="black", linewidth=0.9)
+        ax.text(xl - 0.018, yl, f"{t}", fontsize=8.5, fontweight="bold", ha="right", va="center")
 
         # Sisi kanan (10 di atas -> 90 di bawah, tepat di tepi segitiga)
         xr, yr = 0.5 + 0.5 * f, SQRT3_2 * (1.0 - f)
-        ax.plot([xr, xr + 0.015], [yr, yr + 0.008], color="black", linewidth=0.9)
-        ax.text(xr + 0.025, yr, f"{t}", fontsize=8.5, ha="left", va="center")
+        ax.plot([xr, xr + 0.012], [yr, yr + 0.006], color="black", linewidth=0.9)
+        ax.text(xr + 0.018, yr, f"{t}", fontsize=8.5, fontweight="bold", ha="left", va="center")
 
         # Sisi bawah (Af: 90 di kiri -> 10 di kanan)
         xb = f
-        ax.plot([xb, xb], [0.0, -0.018], color="black", linewidth=0.9)
-        ax.text(xb, -0.032, f"{100 - t}", fontsize=8.5, ha="center", va="top")
+        ax.plot([xb, xb], [0.0, -0.012], color="black", linewidth=0.9)
+        ax.text(xb, -0.022, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va="top")
 
-    # Label sudut
-    ax.text(0.5, SQRT3_2 + 0.045, "Quartz (Q)", fontsize=12, fontweight="bold", ha="center", va="bottom")
-    ax.text(-0.02, -0.075, "K-Feldspar (Af)", fontsize=11, fontweight="bold", ha="center", va="top")
-    ax.text(1.02, -0.075, "Plagioclase (P)", fontsize=11, fontweight="bold", ha="center", va="top")
+    # Angka 0 dan 100 di ketiga sudut (persis seperti gambar rujukan)
+    ax.text(0.475, SQRT3_2, "100", fontsize=8.5, fontweight="bold", ha="right", va="center")
+    ax.text(0.515, SQRT3_2 + 0.002, "0", fontsize=8.5, fontweight="bold", ha="left", va="center")
 
-    # Label bidang utama
-    ax.text(0.50, SQRT3_2 * 0.40, "Monzo-rhyolite", fontsize=8.5, ha="center", va="center")
-    ax.text(0.28, SQRT3_2 * 0.40, "Syeno-rhyolite", fontsize=8.5, ha="center", va="center")
-    ax.text(0.71, SQRT3_2 * 0.40, "Dacite", fontsize=8.5, ha="center", va="center")
-    ax.text(0.50, SQRT3_2 * 0.13, "Quartz latite", fontsize=8.5, ha="center", va="center")
-    ax.text(0.25, SQRT3_2 * 0.13, "Quartz trachyte", fontsize=8.5, ha="center", va="center")
-    ax.text(0.75, SQRT3_2 * 0.12, "Basalt / Andesite", fontsize=8.5, ha="center", va="center")
-    ax.text(0.50, SQRT3_2 * 0.025, "Latite", fontsize=8, ha="center", va="center")
-    ax.text(0.24, SQRT3_2 * 0.025, "Trachyte", fontsize=8, ha="center", va="center")
+    ax.text(-0.018, 0.005, "0", fontsize=8.5, fontweight="bold", ha="right", va="center")
+    ax.text(0.0, -0.022, "100", fontsize=8.5, fontweight="bold", ha="center", va="top")
 
-    # Garis proyeksi merah melewati titik plot
+    ax.text(1.018, 0.005, "100", fontsize=8.5, fontweight="bold", ha="left", va="center")
+    ax.text(1.0, -0.022, "0", fontsize=8.5, fontweight="bold", ha="center", va="top")
+
+    # Label sudut utama
+    ax.text(0.5, SQRT3_2 + 0.032, "Quartz", fontsize=11.5, fontweight="bold", ha="center", va="bottom")
+    ax.text(-0.05, -0.058, "K-Feldspar", fontsize=11, fontweight="bold", ha="center", va="top")
+    ax.text(1.04, -0.058, "Plagioclase", fontsize=11, fontweight="bold", ha="center", va="top")
+
+    # Label bidang sesuai gambar rujukan
+    ax.text(0.245, SQRT3_2 * 0.41, "K-\nfe\nld\nsp\nar\n\nrhyo\nlite", fontsize=7.0, fontweight="bold", ha="center", va="center", linespacing=1.05)
+    ax.text(0.325, SQRT3_2 * 0.40, "Syeno-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.500, SQRT3_2 * 0.40, "Monzo-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.695, SQRT3_2 * 0.40, "Dacite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+
+    ax.text(0.095, SQRT3_2 * 0.105, "K-\nFeldspar\nquartz\ntrachyte", fontsize=6.2, fontweight="bold", ha="center", va="center", linespacing=1.05)
+    ax.text(0.255, SQRT3_2 * 0.115, "Quartz trachyte", fontsize=7.0, fontweight="bold", ha="center", va="center")
+    ax.text(0.500, SQRT3_2 * 0.115, "Quartz latite", fontsize=7.0, fontweight="bold", ha="center", va="center")
+    ax.text(0.755, SQRT3_2 * 0.115, "Basalt/Andesite", fontsize=7.0, fontweight="bold", ha="center", va="center")
+
+    ax.text(0.068, SQRT3_2 * 0.025, "K-Feldspar\ntrachyte", fontsize=5.8, fontweight="bold", ha="center", va="center", linespacing=1.0)
+    ax.text(0.200, SQRT3_2 * 0.025, "Trachyte", fontsize=6.8, fontweight="bold", ha="center", va="center")
+    ax.text(0.500, SQRT3_2 * 0.025, "Latite", fontsize=6.8, fontweight="bold", ha="center", va="center")
+
+    # 3 Garis proyeksi merah melewati titik plot
     if show_guides and q_val is not None and af_val is not None and p_val is not None:
         total = q_val + af_val + p_val
         if total > 0:
@@ -130,14 +141,18 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
             px, py = qapf_to_xy(q_val, af_val, p_val)
 
             # 1. Garis horizontal konstan Q
-            ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [py, py], color="#b22222", linewidth=1.4)
-            # 2. Garis konstan P
-            ax.plot([pn, 0.5 + 0.5 * pn], [0.0, SQRT3_2 * (1.0 - pn)], color="#b22222", linewidth=1.4)
-            # 3. Garis konstan Af
-            ax.plot([1.0 - an, 0.5 * (1.0 - an)], [0.0, SQRT3_2 * (1.0 - an)], color="#b22222", linewidth=1.4)
+            ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [py, py], color="#b22222", linewidth=1.6, zorder=4)
+            # 2. Garis konstan P (sejajar sisi kiri, diperpanjang sedikit keluar tepi bawah)
+            x_p1, y_p1 = 0.5 + 0.5 * pn, SQRT3_2 * (1.0 - pn)
+            dx_p, dy_p = pn - x_p1, 0.0 - y_p1
+            ax.plot([x_p1, pn + 0.05 * dx_p], [y_p1, 0.0 + 0.05 * dy_p], color="#b22222", linewidth=1.6, zorder=4)
+            # 3. Garis konstan Af (sejajar sisi kanan, diperpanjang sedikit keluar tepi bawah)
+            x_a1, y_a1 = 0.5 * (1.0 - an), SQRT3_2 * (1.0 - an)
+            dx_a, dy_a = (1.0 - an) - x_a1, 0.0 - y_a1
+            ax.plot([x_a1, (1.0 - an) + 0.05 * dx_a], [y_a1, 0.0 + 0.05 * dy_a], color="#b22222", linewidth=1.6, zorder=4)
 
-    ax.set_xlim(-0.12, 1.12)
-    ax.set_ylim(-0.13, SQRT3_2 + 0.11)
+    ax.set_xlim(-0.14, 1.14)
+    ax.set_ylim(-0.11, SQRT3_2 + 0.09)
     ax.set_aspect("equal")
     ax.axis("off")
 
@@ -151,14 +166,14 @@ with c2:
 with c3:
     p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=58, step=1, key="rock_p_cnt")
 with c4:
-    sample_label = st.text_input("Label Sampel", value="ST-01", key="rock_sample_label")
+    sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
     klasifikasi_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_klas_custom")
 
 opt1, opt2 = st.columns([1, 1])
 with opt1:
     show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_show_guides")
 with opt2:
-    point_color = st.color_picker("Warna Titik Plot", value="#00e600", key="rock_point_color")
+    point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_point_color")
 
 total_cnt = q_cnt + a_cnt + p_cnt
 if total_cnt <= 0:
@@ -251,22 +266,24 @@ st.markdown(table_html, unsafe_allow_html=True)
 col_plot, col_meta = st.columns([1.4, 0.8])
 
 with col_plot:
-    fig, ax = plt.subplots(figsize=(7.5, 7.2))
+    fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
     draw_qapf_base(ax, show_guides=show_guides, q_val=q_pct, af_val=a_pct, p_val=p_pct)
 
     px, py = qapf_to_xy(q_pct, a_pct, p_pct)
-    ax.scatter([px], [py], s=140, color=point_color, edgecolors="black", linewidth=1.0, zorder=6)
-    ax.text(px, py + 0.032, sample_label, fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+    ax.scatter([px], [py], s=260, color=point_color, edgecolors="none", zorder=6)
+    if sample_label.strip():
+        ax.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
 
     plt.tight_layout()
     st.pyplot(fig)
 
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=300, bbox_inches="tight")
+    fig.savefig(buf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+    file_suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
     st.download_button(
         "Unduh Diagram QAPF (PNG)",
         data=buf.getvalue(),
-        file_name=f"qapf_{sample_label.replace(' ', '_')}.png",
+        file_name=f"qapf_{file_suffix}.png",
         mime="image/png",
         key="rock_qapf_png",
     )
@@ -288,7 +305,7 @@ with col_meta:
     st.download_button(
         "Unduh Rekap (CSV)",
         data=csv_out,
-        file_name=f"qapf_{sample_label.replace(' ', '_')}.csv",
+        file_name=f"qapf_{file_suffix}.csv",
         mime="text/csv",
         key="rock_qapf_csv",
     )
