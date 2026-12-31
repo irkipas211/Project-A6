@@ -974,14 +974,14 @@ with tab_sedimen:
 
 with tab_piro:
     with st.container(border=True):
-        st.subheader("Input Persentase / Cacahan — Fisher & Schmincke (1984)")[cite: 4]
+        st.subheader("Input Persentase / Cacahan — Fisher & Schmincke (1984)")
         p1, p2, p3 = st.columns(3)
         with p1:
-            ash_cnt = st.number_input("Ash (< 2 mm)", min_value=0, value=0, step=1, key="piro_ash_cnt")[cite: 4]
+            ash_cnt = st.number_input("Ash (< 2 mm)", min_value=0, value=0, step=1, key="piro_ash_cnt")
         with p2:
-            lap_cnt = st.number_input("Lapilli (2–64 mm)", min_value=0, value=0, step=1, key="piro_lap_cnt")[cite: 4]
+            lap_cnt = st.number_input("Lapilli (2–64 mm)", min_value=0, value=0, step=1, key="piro_lap_cnt")
         with p3:
-            blk_cnt = st.number_input("Blocks & Bombs (> 64 mm)", min_value=0, value=0, step=1, key="piro_blk_cnt")[cite: 4]
+            blk_cnt = st.number_input("Blocks & Bombs (> 64 mm)", min_value=0, value=0, step=1, key="piro_blk_cnt")
 
         po1, po2, po3 = st.columns([1, 1, 1.2])
         with po1:
@@ -996,15 +996,15 @@ with tab_piro:
     ash_pct = (ash_cnt / total_piro * 100.0) if has_piro else 0.0
     lap_pct = (lap_cnt / total_piro * 100.0) if has_piro else 0.0
     blk_pct = (blk_cnt / total_piro * 100.0) if has_piro else 0.0
-    klas_piro = piro_custom.strip() or (classify_fisher_1984(ash_pct, lap_pct, blk_pct) if has_piro else "Belum ada data (0)")[cite: 4]
+    klas_piro = piro_custom.strip() or (classify_fisher_1984(ash_pct, lap_pct, blk_pct) if has_piro else "Belum ada data (0)")
 
     render_calc_table(
-        "Perhitungan Fisher & Schmincke (1984)",[cite: 4]
+        "Perhitungan Fisher & Schmincke (1984)",
         [
-            ("Ash (< 2 mm)", ash_cnt, ash_pct),[cite: 4]
-            ("Lapilli (2–64 mm)", lap_cnt, lap_pct),[cite: 4]
-            ("Blocks & Bombs (> 64 mm)", blk_cnt, blk_pct),[cite: 4]
-        ],
+            ("Ash (< 2 mm)", ash_cnt, ash_pct),
+            ("Lapilli (2–64 mm)", lap_cnt, lap_pct),
+            ("Blocks & Bombs (> 64 mm)", blk_cnt, blk_pct),
+      ],
         total_piro,
         has_piro,
         f"Klasifikasi Piroklastik: {klas_piro}",
