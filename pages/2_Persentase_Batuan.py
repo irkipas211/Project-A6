@@ -74,26 +74,21 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
 
-    # Garis horizontal Q = 90% (puncak Q)
-    q90 = 0.90
-    ax.plot([0.5 * q90, 1.0 - 0.5 * q90], [SQRT3_2 * q90, SQRT3_2 * q90], color="black", linewidth=1.3, zorder=2)
+    # Garis horizontal Q = 90%, 60%, dan 20% (penuh dari kiri ke kanan)
+    for q_frac, lw in [(0.90, 1.3), (0.60, 1.5), (0.20, 1.4)]:
+        ax.plot(
+            [0.5 * q_frac, 1.0 - 0.5 * q_frac],
+            [SQRT3_2 * q_frac, SQRT3_2 * q_frac],
+            color="black",
+            linewidth=lw,
+            zorder=2,
+        )
 
-    # Garis horizontal Q = 60% (batas atas bidang rhyolite/dacite)
-    q60 = 0.60
-    ax.plot([0.5 * q60, 1.0 - 0.5 * q60], [SQRT3_2 * q60, SQRT3_2 * q60], color="black", linewidth=1.5, zorder=2)
-
-    # Garis pembagi rasio P/(P+Af) = 0.10, 0.35, 0.65, 0.90 (dari Q=0% sampai Q=60%)
-    for r in [0.10, 0.35, 0.65, 0.90]:
+    # Garis pembagi rasio P/(P+Af) = 0.10, 0.35, 0.65 saja (tanpa garis kanan 0.90)
+    for r in [0.10, 0.35, 0.65]:
         x0, y0 = r, 0.0
         x1, y1 = 0.3 + 0.4 * r, 0.6 * SQRT3_2
         ax.plot([x0, x1], [y0, y1], color="black", linewidth=1.3, zorder=2)
-
-    # Garis Q = 20% hanya di zona K-feldspar rhyolite s/d Monzo-rhyolite (tidak memotong penuh Dacite)
-    q20 = 0.20
-    y20 = SQRT3_2 * q20
-    x20_l = 0.5 * q20
-    x20_r_dacite = _ratio_line_x(0.65, q20)
-    ax.plot([x20_l, x20_r_dacite], [y20, y20], color="black", linewidth=1.3, zorder=2)
 
     # Garis Q = 5% hanya di zona Af-P (r <= 0.65), tidak memotong Basalt/Andesite
     q5 = 0.05
@@ -138,9 +133,7 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
 
     # Label K-feldspar rhyolite lebih miring mengikuti sisi kiri (65°)
     q_mid_rhy = 0.40
-    x_rhy_mid = 0.5 * (
-        0.5 * q_mid_rhy + _ratio_line_x(0.10, q_mid_rhy)
-    )
+    x_rhy_mid = 0.5 * (0.5 * q_mid_rhy + _ratio_line_x(0.10, q_mid_rhy))
     ax.text(
         x_rhy_mid,
         SQRT3_2 * q_mid_rhy,
@@ -158,12 +151,30 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     ax.text(0.515, SQRT3_2 * 0.40, "Monzo-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
     ax.text(0.705, SQRT3_2 * 0.40, "Dacite", fontsize=7.5, fontweight="bold", ha="center", va="center")
 
-    ax.text(0.105, SQRT3_2 * 0.115, "K-Feldspar\nquartz\ntrachyte", fontsize=6.0, fontweight="bold", ha="center", va="center", linespacing=1.05)
+    ax.text(
+        0.105,
+        SQRT3_2 * 0.115,
+        "K-Feldspar\nquartz\ntrachyte",
+        fontsize=6.0,
+        fontweight="bold",
+        ha="center",
+        va="center",
+        linespacing=1.05,
+    )
     ax.text(0.265, SQRT3_2 * 0.125, "Quartz trachyte", fontsize=7.0, fontweight="bold", ha="center", va="center")
     ax.text(0.505, SQRT3_2 * 0.125, "Quartz latite", fontsize=7.0, fontweight="bold", ha="center", va="center")
     ax.text(0.770, SQRT3_2 * 0.135, "Basalt/Andesite", fontsize=7.2, fontweight="bold", ha="center", va="center")
 
-    ax.text(0.068, SQRT3_2 * 0.025, "K-Feldspar\ntrachyte", fontsize=5.8, fontweight="bold", ha="center", va="center", linespacing=1.0)
+    ax.text(
+        0.068,
+        SQRT3_2 * 0.025,
+        "K-Feldspar\ntrachyte",
+        fontsize=5.8,
+        fontweight="bold",
+        ha="center",
+        va="center",
+        linespacing=1.0,
+    )
     ax.text(0.205, SQRT3_2 * 0.025, "Trachyte", fontsize=6.8, fontweight="bold", ha="center", va="center")
     ax.text(0.505, SQRT3_2 * 0.025, "Latite", fontsize=6.8, fontweight="bold", ha="center", va="center")
 
