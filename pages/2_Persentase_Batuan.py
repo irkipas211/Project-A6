@@ -143,14 +143,13 @@ WENTWORTH_DATA = [
     ("Kerakal (Pebble)", "4 – 64 mm", "-2 s.d. -6", "Konglomerat / Breksi"),
     ("Kerikil (Granule)", "2 – 4 mm", "-1 s.d. -2", "Konglomerat / Breksi"),
     ("Pasir Sangat Kasar (Very Coarse Sand)", "1 – 2 mm", "0 s.d. -1", "Batupasir sangat kasar"),
-    ("Pasir Kasar (Coarse Sand)", "0,5 – 1 mm", "1 s.d. 0", "Batupasir kasar"),
-    ("Pasir Sedang (Medium Sand)", "0,25 – 0,5 mm", "2 s.d. 1", "Batupasir sedang"),
-    ("Pasir Halus (Fine Sand)", "0,125 – 0,25 mm", "3 s.d. 2", "Batupasir halus"),
-    ("Pasir Sangat Halus (Very Fine Sand)", "0,0625 – 0,125 mm", "4 s.d. 3", "Batupasir sangat halus"),
-    ("Lanau (Silt)", "0,004 – 0,0625 mm", "8 s.d. 4", "Batulanau (Siltstone)"),
-    ("Lempung (Clay)", "< 0,004 mm", "> 8", "Batulempung (Claystone)"),
+    ("Pasir Kasar (Coarse Sand)", "0,5 – 1 mm (1/2 – 1 mm)", "1 s.d. 0", "Batupasir kasar"),
+    ("Pasir Sedang (Medium Sand)", "0,25 – 0,5 mm (1/4 – 1/2 mm)", "2 s.d. 1", "Batupasir sedang"),
+    ("Pasir Halus (Fine Sand)", "0,125 – 0,25 mm (1/8 – 1/4 mm)", "3 s.d. 2", "Batupasir halus"),
+    ("Pasir Sangat Halus (Very Fine Sand)", "0,0625 – 0,125 mm (1/16 – 1/8 mm)", "4 s.d. 3", "Batupasir sangat halus"),
+    ("Lanau (Silt)", "0,004 – 0,0625 mm (1/256 – 1/16 mm)", "8 s.d. 4", "Batulanau (Siltstone)"),
+    ("Lempung (Clay)", "< 0,004 mm (< 1/256 mm)", "> 8", "Batulempung (Claystone)"),
 ]
-
 
 def render_reference_image(upload_key: str):
     if REF_IMAGE_PATH.exists():
