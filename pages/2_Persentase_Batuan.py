@@ -417,7 +417,7 @@ def draw_apf_lower(
     ax.text(0.50, fy(-SQRT3_2) - 0.036 * tick_dir, "foid minerals", fontsize=10.5, fontweight="bold", ha="center", va="bottom" if flip_vertical else "top")
 
     # Label di dalam kotak zona F = 0..10% (termasuk kotak kiri atas dengan font kecil agar pas)
-    ax.text(0.052, fy(-SQRT3_2 * 0.048), "foid-bearing\nalkali\ntrachyte", fontsize=4.6, fontweight="bold", ha="center", va="center", linespacing=0.92, zorder=5)
+    ax.text(0.078, fy(-SQRT3_2 * 0.050), "foid-bearing\nalkali\ntrachyte", fontsize=3.8, fontweight="bold", ha="center", va="center", linespacing=0.9, zorder=5)
     ax.text(0.225, fy(-SQRT3_2 * 0.048), "foid-bearing\ntrachyte", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.500, fy(-SQRT3_2 * 0.048), "foid-bearing\nlatite", fontsize=7.4, ha="center", va="center", linespacing=1.05)
     ax.text(0.835, fy(-SQRT3_2 * 0.048), "foid-bearing\nandesite/basalt", fontsize=6.6, ha="center", va="center", linespacing=1.05)
