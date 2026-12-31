@@ -5,13 +5,17 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Persentase Batuan — Streckeisen", page_icon="🪨", layout="wide")
-st.title("🪨 Persentase Batuan — Streckeisen (QAPF Vulkanik)")
-st.caption("Hitung persentase Q, A, P dari jumlah cacahan titik dan plot ke diagram terner QAPF (dengan opsi segitiga A-P-F di bawah).")
+st.title("🪨 Persentase Batuan — Streckeisen")
+st.caption("Pilih diagram segitiga atas (QAPF Vulkanik) atau segitiga bawah (A-P-F) melalui kotak pilihan di atas.")
 
 SQRT3_2 = np.sqrt(3.0) / 2.0
 
-LOWER_APF_OPTIONS = [
-    "Sembunyikan (Hanya Diagram QAPF)",
+DIAGRAM_MODES = [
+    "Segitiga Atas — QAPF Vulkanik (Q-A-P)",
+    "Segitiga Bawah — A-P-F",
+]
+
+APF_FIELD_OPTIONS = [
     "Otomatis (dari input A, P, F)",
     "phonolite",
     "tephritic phonolite",
@@ -111,12 +115,10 @@ def classify_apf_field(a_pct: float, p_pct: float, f_pct: float) -> str:
 
 
 def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=None, p_val=None):
-    # Segitiga utama (A kiri bawah [0,0], P kanan bawah [1,0], Q atas [0.5, sqrt(3)/2])
     tri_x = [0.0, 1.0, 0.5, 0.0]
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
 
-    # Garis horizontal Q = 90%, 60%, dan 20%
     for q_frac, lw in [(0.90, 1.3), (0.60, 1.5), (0.20, 1.4)]:
         ax.plot(
             [0.5 * q_frac, 1.0 - 0.5 * q_frac],
@@ -126,15 +128,12 @@ def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=No
             zorder=2,
         )
 
-    # Garis pembagi rasio P/(P+A) = 0.10, 0.35, 0.65
     for r in [0.10, 0.35, 0.65]:
         ax.plot([r, 0.3 + 0.4 * r], [0.0, 0.6 * SQRT3_2], color="black", linewidth=1.3, zorder=2)
 
-    # Garis Q = 5% hanya di zona A-P (r <= 0.65)
     q5 = 0.05
     ax.plot([0.5 * q5, _ratio_line_x(0.65, q5)], [SQRT3_2 * q5, SQRT3_2 * q5], color="black", linewidth=1.2, zorder=2)
 
-    # Tick marks pendek & lurus + angka 10..90
     for t in range(10, 100, 10):
         f = t / 100.0
         xl, yl = 0.5 * f, SQRT3_2 * f
@@ -149,7 +148,6 @@ def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=No
         ax.plot([xb, xb], [0.0, -0.012], color="black", linewidth=1.0, zorder=3)
         ax.text(xb, -0.022, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va="top")
 
-    # Angka 0 dan 100 di sudut
     ax.text(0.475, SQRT3_2, "100", fontsize=8.5, fontweight="bold", ha="right", va="center")
     ax.text(0.515, SQRT3_2 + 0.002, "0", fontsize=8.5, fontweight="bold", ha="left", va="center")
     ax.text(-0.018, 0.005, "0", fontsize=8.5, fontweight="bold", ha="right", va="center")
@@ -157,12 +155,10 @@ def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=No
     ax.text(1.018, 0.005, "100", fontsize=8.5, fontweight="bold", ha="left", va="center")
     ax.text(1.0, -0.022, "0", fontsize=8.5, fontweight="bold", ha="center", va="top")
 
-    # Label sudut
     ax.text(0.5, SQRT3_2 + 0.032, "Quartz", fontsize=11.5, fontweight="bold", ha="center", va="bottom")
     ax.text(-0.05, -0.058, "K-Feldspar", fontsize=11, fontweight="bold", ha="center", va="top")
     ax.text(1.04, -0.058, "Plagioclase", fontsize=11, fontweight="bold", ha="center", va="top")
 
-    # Label bidang
     q_mid_rhy = 0.40
     x_rhy_mid = 0.5 * (0.5 * q_mid_rhy + _ratio_line_x(0.10, q_mid_rhy))
     ax.text(
@@ -189,7 +185,6 @@ def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=No
     ax.text(0.205, SQRT3_2 * 0.025, "Trachyte", fontsize=6.8, fontweight="bold", ha="center", va="center")
     ax.text(0.505, SQRT3_2 * 0.025, "Latite", fontsize=6.8, fontweight="bold", ha="center", va="center")
 
-    # 3 garis proyeksi merah berhenti pas di tepi segitiga
     if show_guides and q_val is not None and a_val is not None and p_val is not None:
         total = q_val + a_val + p_val
         if total > 0:
@@ -205,7 +200,6 @@ def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=No
 
 
 def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None, p_val=None, f_val=None):
-    """Segitiga bawah A-P-F dengan highlight bidang terpilih dari selectbox."""
     tri_x = [0.0, 1.0, 0.5, 0.0]
     tri_y = [0.0, 0.0, -SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="#4a4a4a", linewidth=1.6, zorder=3)
@@ -268,7 +262,10 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
     ax.text(0.90, 0.015, "90", fontsize=8, color="#4a4a4a", ha="center", va="bottom")
     ax.text(1.018, -0.02, "10", fontsize=8.5, fontweight="bold", color="#4a4a4a", ha="left", va="center")
 
+    ax.text(-0.06, 0.0, "A", fontsize=14, fontweight="bold", color="#4a4a4a", ha="right", va="center")
+    ax.text(1.06, 0.0, "P", fontsize=14, fontweight="bold", color="#4a4a4a", ha="left", va="center")
     ax.text(0.5, -SQRT3_2 - 0.032, "F", fontsize=14, fontweight="bold", color="#4a4a4a", ha="center", va="top")
+
     ax.text(0.24, -SQRT3_2 * 0.34, "phonolite", fontsize=8.2, color="#333333", ha="center", va="center", rotation=-58)
     ax.text(0.37, -SQRT3_2 * 0.30, "tephritic\nphonolite", fontsize=8.5, color="#333333", ha="center", va="center")
     ax.text(0.66, -SQRT3_2 * 0.22, "phonolitic\nbasanite", fontsize=8.2, color="#333333", ha="center", va="center")
@@ -287,9 +284,24 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
             ax.plot([0.5 * (1.0 - an), 1.0 - an], [-SQRT3_2 * (1.0 - an), 0.0], color="#b22222", linewidth=1.6, zorder=4)
 
     ax.set_xlim(-0.16, 1.16)
-    ax.set_ylim(-SQRT3_2 - 0.10, 0.05)
+    ax.set_ylim(-SQRT3_2 - 0.10, 0.06)
     ax.set_aspect("equal")
     ax.axis("off")
+
+
+def render_calc_table(title: str, rows: list[tuple[str, int, float]], total_cnt: int, has_data: bool, footer_text: str):
+    body_rows = "".join(
+        f"<tr><td class='qap-label'>{lbl}</td><td class='qap-calc'>"
+        f"<span class='qap-frac'><span class='qap-num'>{cnt}</span><span class='qap-den'>{total_cnt}</span></span>"
+        f"&times; 100% = {fmt_id(pct) + ' %' if has_data else '0,00 %'}</td></tr>"
+        for lbl, cnt, pct in rows
+    )
+    st.markdown(
+        f"<table class='qap-table'><tr><th colspan='2' class='qap-header'>{title}</th></tr>"
+        f"{body_rows}"
+        f"<tr><td colspan='2' class='qap-header'>{footer_text}</td></tr></table>",
+        unsafe_allow_html=True,
+    )
 
 
 st.markdown(
@@ -346,154 +358,152 @@ st.markdown(
 
 # 1. Box Pemilihan Paling Atas
 with st.container(border=True):
-    st.subheader("Konfigurasi Diagram")
-    col_sel1, col_sel2 = st.columns([1.5, 1])
-    with col_sel1:
-        lower_choice = st.selectbox(
-            "Tampilkan Segitiga Bawah A-P-F",
-            options=LOWER_APF_OPTIONS,
-            key="rock_lower_apf_select",
+    st.subheader("Pilih Segitiga Diagram")
+    col_mode, col_sample = st.columns([1.6, 1])
+    with col_mode:
+        diagram_mode = st.selectbox(
+            "Diagram yang ditampilkan",
+            options=DIAGRAM_MODES,
+            key="rock_diagram_mode_select",
         )
-    with col_sel2:
+    with col_sample:
         sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
 
-# 2. Box Input Angka Q, A, P, F
-with st.container(border=True):
-    st.subheader("Input Jumlah Titik / Cacahan")
-    c1, c2, c3, c4 = st.columns([1, 1, 1, 1])
-    with c1:
-        q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
-    with c2:
-        a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_a_cnt")
-    with c3:
-        p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_p_cnt")
-    with c4:
-        f_cnt = st.number_input(
-            "Feldspatoid (F)",
-            min_value=0,
-            value=0,
-            step=1,
-            disabled=(lower_choice == "Sembunyikan (Hanya Diagram QAPF)"),
-            key="rock_f_cnt",
-        )
+# 2. Konten berganti penuh sesuai selectbox
+if diagram_mode == DIAGRAM_MODES[0]:
+    # --- SEGITIGA ATAS (QAPF Vulkanik) ---
+    with st.container(border=True):
+        st.subheader("Input Jumlah Titik / Cacahan (Q, A, P)")
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
+        with c2:
+            a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_a_cnt")
+        with c3:
+            p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_p_cnt")
 
-    o1, o2, o3 = st.columns([1, 1, 1.2])
-    with o1:
-        show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_show_guides")
-    with o2:
-        point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_point_color")
-    with o3:
-        klas_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_klas_custom")
+        o1, o2, o3 = st.columns([1, 1, 1.2])
+        with o1:
+            show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_show_guides")
+        with o2:
+            point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_point_color")
+        with o3:
+            klas_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_klas_custom")
 
-total_qap = q_cnt + a_cnt + p_cnt
-has_qap = total_qap > 0
-q_pct = (q_cnt / total_qap * 100.0) if has_qap else 0.0
-a_qap_pct = (a_cnt / total_qap * 100.0) if has_qap else 0.0
-p_qap_pct = (p_cnt / total_qap * 100.0) if has_qap else 0.0
+    total_qap = q_cnt + a_cnt + p_cnt
+    has_qap = total_qap > 0
+    q_pct = (q_cnt / total_qap * 100.0) if has_qap else 0.0
+    a_pct = (a_cnt / total_qap * 100.0) if has_qap else 0.0
+    p_pct = (p_cnt / total_qap * 100.0) if has_qap else 0.0
+    klas_hasil = klas_custom.strip() or (classify_streckeisen_volcanic(q_pct, a_pct, p_pct) if has_qap else "Belum ada data (0)")
 
-total_apf = a_cnt + p_cnt + f_cnt
-has_apf = total_apf > 0
-a_apf_pct = (a_cnt / total_apf * 100.0) if has_apf else 0.0
-p_apf_pct = (p_cnt / total_apf * 100.0) if has_apf else 0.0
-f_apf_pct = (f_cnt / total_apf * 100.0) if has_apf else 0.0
-
-klas_hasil = klas_custom.strip() or (classify_streckeisen_volcanic(q_pct, a_qap_pct, p_qap_pct) if has_qap else "Belum ada data (0)")
-
-# 3. Perhitungan QAP
-rows = [
-    ("Kuarsa (Q)", q_cnt, q_pct),
-    ("Alkali Feldspar (A)", a_cnt, a_qap_pct),
-    ("Plagioklas (P)", p_cnt, p_qap_pct),
-]
-body_rows = "".join(
-    f"<tr><td class='qap-label'>{lbl}</td><td class='qap-calc'>"
-    f"<span class='qap-frac'><span class='qap-num'>{cnt}</span><span class='qap-den'>{total_qap}</span></span>"
-    f"&times; 100% = {fmt_id(pct) + ' %' if has_qap else '0,00 %'}</td></tr>"
-    for lbl, cnt, pct in rows
-)
-st.markdown(
-    f"<table class='qap-table'><tr><th colspan='2' class='qap-header'>Perhitungan QAP</th></tr>"
-    f"{body_rows}"
-    f"<tr><td colspan='2' class='qap-header'>Klasifikasi QAPF: {klas_hasil}</td></tr></table>",
-    unsafe_allow_html=True,
-)
-
-# 4. Tampilan Plot dan Rekap Data
-with st.container(border=True):
-    col_plot, col_meta = st.columns([1.4, 0.8])
-    with col_plot:
-        fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
-        draw_streckeisen_volcanic(
-            ax,
-            show_guides=show_guides and has_qap,
-            q_val=q_pct if has_qap else None,
-            a_val=a_qap_pct if has_qap else None,
-            p_val=p_qap_pct if has_qap else None,
-        )
-        if has_qap:
-            px, py = qap_to_xy(q_pct, a_qap_pct, p_qap_pct)
-            ax.scatter([px], [py], s=260, color=point_color, edgecolors="none", zorder=6)
-            if sample_label.strip():
-                ax.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
-
-        plt.tight_layout()
-        st.pyplot(fig)
-
-        buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
-        suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
-        st.download_button(
-            "Unduh Diagram Streckeisen (PNG)",
-            data=buf.getvalue(),
-            file_name=f"streckeisen_{suffix}.png",
-            mime="image/png",
-            key="rock_streckeisen_png",
-        )
-        plt.close(fig)
-
-    with col_meta:
-        st.subheader("Rekap Data QAP")
-        summary_df = pd.DataFrame(
-            {
-                "Komponen": ["Kuarsa (Q)", "Alkali Feldspar (A)", "Plagioklas (P)"],
-                "Cacahan": [q_cnt, a_cnt, p_cnt],
-                "Persentase (%)": [round(q_pct, 2), round(a_qap_pct, 2), round(p_qap_pct, 2)],
-            }
-        )
-        st.dataframe(summary_df, width="stretch", key="rock_streckeisen_table")
-        st.metric("Total Cacahan QAP", f"{total_qap}")
-
-# 5. Segitiga Bawah (A-P-F) Jika Dipilih
-if lower_choice != "Sembunyikan (Hanya Diagram QAPF)":
-    active_field = (
-        classify_apf_field(a_cnt, p_cnt, f_cnt)
-        if lower_choice == "Otomatis (dari input A, P, F)"
-        else lower_choice
+    render_calc_table(
+        "Perhitungan QAP",
+        [("Kuarsa (Q)", q_cnt, q_pct), ("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct)],
+        total_qap,
+        has_qap,
+        f"Klasifikasi QAPF: {klas_hasil}",
     )
 
     with st.container(border=True):
-        st.subheader(f"Segitiga Bawah (A-P-F) — Bidang: {active_field}")
-        col_plot_low, col_meta_low = st.columns([1.4, 0.8])
+        col_plot, col_meta = st.columns([1.4, 0.8])
+        with col_plot:
+            fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
+            draw_streckeisen_volcanic(
+                ax,
+                show_guides=show_guides and has_qap,
+                q_val=q_pct if has_qap else None,
+                a_val=a_pct if has_qap else None,
+                p_val=p_pct if has_qap else None,
+            )
+            if has_qap:
+                px, py = qap_to_xy(q_pct, a_pct, p_pct)
+                ax.scatter([px], [py], s=260, color=point_color, edgecolors="none", zorder=6)
+                if sample_label.strip():
+                    ax.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
 
-        with col_plot_low:
+            plt.tight_layout()
+            st.pyplot(fig)
+
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+            suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
+            st.download_button(
+                "Unduh Diagram Streckeisen (PNG)",
+                data=buf.getvalue(),
+                file_name=f"streckeisen_{suffix}.png",
+                mime="image/png",
+                key="rock_streckeisen_png",
+            )
+            plt.close(fig)
+
+        with col_meta:
+            st.subheader("Rekap Data QAP")
+            summary_df = pd.DataFrame(
+                {
+                    "Komponen": ["Kuarsa (Q)", "Alkali Feldspar (A)", "Plagioklas (P)"],
+                    "Cacahan": [q_cnt, a_cnt, p_cnt],
+                    "Persentase (%)": [round(q_pct, 2), round(a_pct, 2), round(p_pct, 2)],
+                }
+            )
+            st.dataframe(summary_df, width="stretch", key="rock_streckeisen_table")
+            st.metric("Total Cacahan QAP", f"{total_qap}")
+
+else:
+    # --- SEGITIGA BAWAH (A-P-F) ---
+    with st.container(border=True):
+        st.subheader("Input Jumlah Titik / Cacahan (A, P, F)")
+        c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
+        with c1:
+            a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_apf_a_cnt")
+        with c2:
+            p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_apf_p_cnt")
+        with c3:
+            f_cnt = st.number_input("Feldspatoid (F)", min_value=0, value=0, step=1, key="rock_apf_f_cnt")
+        with c4:
+            field_override = st.selectbox("Highlight Bidang A-P-F", options=APF_FIELD_OPTIONS, key="rock_apf_field_select")
+
+        o1, o2, o3 = st.columns([1, 1, 1.2])
+        with o1:
+            show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_apf_show_guides")
+        with o2:
+            point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_apf_point_color")
+        with o3:
+            klas_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_apf_klas_custom")
+
+    total_apf = a_cnt + p_cnt + f_cnt
+    has_apf = total_apf > 0
+    a_pct = (a_cnt / total_apf * 100.0) if has_apf else 0.0
+    p_pct = (p_cnt / total_apf * 100.0) if has_apf else 0.0
+    f_pct = (f_cnt / total_apf * 100.0) if has_apf else 0.0
+
+    active_field = classify_apf_field(a_cnt, p_cnt, f_cnt) if field_override == APF_FIELD_OPTIONS[0] else field_override
+    klas_apf = klas_custom.strip() or active_field
+
+    with st.container(border=True):
+        col_plot, col_meta = st.columns([1.4, 0.8])
+        with col_plot:
             fig_low, ax_low = plt.subplots(figsize=(7.5, 6.2), facecolor="white")
             draw_apf_lower(
                 ax_low,
                 selected_field=active_field,
                 show_guides=show_guides and has_apf,
-                a_val=a_apf_pct if has_apf else None,
-                p_val=p_apf_pct if has_apf else None,
-                f_val=f_apf_pct if has_apf else None,
+                a_val=a_pct if has_apf else None,
+                p_val=p_pct if has_apf else None,
+                f_val=f_pct if has_apf else None,
             )
             if has_apf:
-                fx, fy = apf_to_xy(a_apf_pct, p_apf_pct, f_apf_pct)
+                fx, fy = apf_to_xy(a_pct, p_pct, f_pct)
                 ax_low.scatter([fx], [fy], s=240, color=point_color, edgecolors="none", zorder=6)
+                if sample_label.strip():
+                    ax_low.text(fx, fy - 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="top", zorder=7)
 
             plt.tight_layout()
             st.pyplot(fig_low)
 
             buf_low = io.BytesIO()
             fig_low.savefig(buf_low, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+            suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
             st.download_button(
                 "Unduh Segitiga A-P-F (PNG)",
                 data=buf_low.getvalue(),
@@ -503,32 +513,22 @@ if lower_choice != "Sembunyikan (Hanya Diagram QAPF)":
             )
             plt.close(fig_low)
 
-        with col_meta_low:
+        with col_meta:
             st.subheader("Rekap Data A-P-F")
             df_apf = pd.DataFrame(
                 {
                     "Komponen": ["Alkali Feldspar (A)", "Plagioklas (P)", "Feldspatoid (F)"],
                     "Cacahan": [a_cnt, p_cnt, f_cnt],
-                    "Persentase (%)": [round(a_apf_pct, 2), round(p_apf_pct, 2), round(f_apf_pct, 2)],
+                    "Persentase (%)": [round(a_pct, 2), round(p_pct, 2), round(f_pct, 2)],
                 }
             )
             st.dataframe(df_apf, width="stretch", key="rock_apf_lower_table")
             st.metric("Total Cacahan A-P-F", f"{total_apf}")
 
-        rows_apf = [
-            ("Alkali Feldspar (A)", a_cnt, a_apf_pct),
-            ("Plagioklas (P)", p_cnt, p_apf_pct),
-            ("Feldspatoid (F)", f_cnt, f_apf_pct),
-        ]
-        body_apf = "".join(
-            f"<tr><td class='qap-label'>{lbl}</td><td class='qap-calc'>"
-            f"<span class='qap-frac'><span class='qap-num'>{cnt}</span><span class='qap-den'>{total_apf}</span></span>"
-            f"&times; 100% = {fmt_id(pct) + ' %' if has_apf else '0,00 %'}</td></tr>"
-            for lbl, cnt, pct in rows_apf
-        )
-        st.markdown(
-            f"<table class='qap-table'><tr><th colspan='2' class='qap-header'>Perhitungan A-P-F</th></tr>"
-            f"{body_apf}"
-            f"<tr><td colspan='2' class='qap-header'>Klasifikasi A-P-F: {active_field}</td></tr></table>",
-            unsafe_allow_html=True,
-        )
+    render_calc_table(
+        "Perhitungan A-P-F",
+        [("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct), ("Feldspatoid (F)", f_cnt, f_pct)],
+        total_apf,
+        has_apf,
+        f"Klasifikasi A-P-F: {klas_apf}",
+    )
