@@ -62,23 +62,25 @@ def qapf_to_xy(q: float, af: float, p: float):
     return x, y
 
 
+def _ratio_line_x(r: float, q_frac: float) -> float:
+    """Posisi x pada garis pembagi P/(P+Af)=r di ketinggian q_frac (0..0.60)."""
+    t = q_frac / 0.60
+    return (1.0 - t) * r + t * (0.3 + 0.4 * r)
+
+
 def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     # Segitiga utama (Af kiri bawah [0,0], P kanan bawah [1,0], Q atas [0.5, sqrt(3)/2])
     tri_x = [0.0, 1.0, 0.5, 0.0]
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
 
-    # Garis horizontal Q = 90% (hanya pada puncak Q)
+    # Garis horizontal Q = 90% (puncak Q)
     q90 = 0.90
     ax.plot([0.5 * q90, 1.0 - 0.5 * q90], [SQRT3_2 * q90, SQRT3_2 * q90], color="black", linewidth=1.3, zorder=2)
 
-    # Garis horizontal Q = 60% (penuh dari kiri ke kanan)
+    # Garis horizontal Q = 60% (batas atas bidang rhyolite/dacite)
     q60 = 0.60
     ax.plot([0.5 * q60, 1.0 - 0.5 * q60], [SQRT3_2 * q60, SQRT3_2 * q60], color="black", linewidth=1.5, zorder=2)
-
-    # Garis horizontal Q = 20% (penuh dari kiri ke kanan)
-    q20 = 0.20
-    ax.plot([0.5 * q20, 1.0 - 0.5 * q20], [SQRT3_2 * q20, SQRT3_2 * q20], color="black", linewidth=1.4, zorder=2)
 
     # Garis pembagi rasio P/(P+Af) = 0.10, 0.35, 0.65, 0.90 (dari Q=0% sampai Q=60%)
     for r in [0.10, 0.35, 0.65, 0.90]:
@@ -86,13 +88,19 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
         x1, y1 = 0.3 + 0.4 * r, 0.6 * SQRT3_2
         ax.plot([x0, x1], [y0, y1], color="black", linewidth=1.3, zorder=2)
 
+    # Garis Q = 20% hanya di zona K-feldspar rhyolite s/d Monzo-rhyolite (tidak memotong penuh Dacite)
+    q20 = 0.20
+    y20 = SQRT3_2 * q20
+    x20_l = 0.5 * q20
+    x20_r_dacite = _ratio_line_x(0.65, q20)
+    ax.plot([x20_l, x20_r_dacite], [y20, y20], color="black", linewidth=1.3, zorder=2)
+
     # Garis Q = 5% hanya di zona Af-P (r <= 0.65), tidak memotong Basalt/Andesite
     q5 = 0.05
     y5 = SQRT3_2 * q5
-    x5_left = 0.5 * q5
-    t5 = q5 / 0.60
-    x5_r_exact = (1.0 - t5) * 0.65 + t5 * (0.3 + 0.4 * 0.65)
-    ax.plot([x5_left, x5_r_exact], [y5, y5], color="black", linewidth=1.2, zorder=2)
+    x5_l = 0.5 * q5
+    x5_r = _ratio_line_x(0.65, q5)
+    ax.plot([x5_l, x5_r], [y5, y5], color="black", linewidth=1.2, zorder=2)
 
     # Tick marks pendek & lurus di ketiga sisi + angka 10..90
     for t in range(10, 100, 10):
@@ -128,23 +136,27 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
     ax.text(-0.05, -0.058, "K-Feldspar", fontsize=11, fontweight="bold", ha="center", va="top")
     ax.text(1.04, -0.058, "Plagioclase", fontsize=11, fontweight="bold", ha="center", va="top")
 
-    # Label K-feldspar rhyolite menyamping mengikuti kemiringan sisi kiri
+    # Label K-feldspar rhyolite lebih miring mengikuti sisi kiri (65°)
+    q_mid_rhy = 0.40
+    x_rhy_mid = 0.5 * (
+        0.5 * q_mid_rhy + _ratio_line_x(0.10, q_mid_rhy)
+    )
     ax.text(
-        0.255,
-        SQRT3_2 * 0.40,
+        x_rhy_mid,
+        SQRT3_2 * q_mid_rhy,
         "K-feldspar rhyolite",
-        fontsize=6.8,
+        fontsize=6.4,
         fontweight="bold",
         ha="center",
         va="center",
-        rotation=60,
+        rotation=65,
         rotation_mode="anchor",
     )
 
     # Label bidang lainnya
-    ax.text(0.345, SQRT3_2 * 0.40, "Syeno-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
-    ax.text(0.510, SQRT3_2 * 0.40, "Monzo-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
-    ax.text(0.700, SQRT3_2 * 0.40, "Dacite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.355, SQRT3_2 * 0.40, "Syeno-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.515, SQRT3_2 * 0.40, "Monzo-\nrhyolite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.705, SQRT3_2 * 0.40, "Dacite", fontsize=7.5, fontweight="bold", ha="center", va="center")
 
     ax.text(0.105, SQRT3_2 * 0.115, "K-Feldspar\nquartz\ntrachyte", fontsize=6.0, fontweight="bold", ha="center", va="center", linespacing=1.05)
     ax.text(0.265, SQRT3_2 * 0.125, "Quartz trachyte", fontsize=7.0, fontweight="bold", ha="center", va="center")
@@ -166,11 +178,11 @@ def draw_qapf_base(ax, show_guides=True, q_val=None, af_val=None, p_val=None):
 
             # 1. Garis horizontal konstan Q
             ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [py, py], color="#b22222", linewidth=1.6, zorder=4)
-            # 2. Garis konstan P (diperpanjang sedikit keluar tepi bawah)
+            # 2. Garis konstan P
             x_p1, y_p1 = 0.5 + 0.5 * pn, SQRT3_2 * (1.0 - pn)
             dx_p, dy_p = pn - x_p1, 0.0 - y_p1
             ax.plot([x_p1, pn + 0.05 * dx_p], [y_p1, 0.0 + 0.05 * dy_p], color="#b22222", linewidth=1.6, zorder=4)
-            # 3. Garis konstan Af (diperpanjang sedikit keluar tepi bawah)
+            # 3. Garis konstan Af
             x_a1, y_a1 = 0.5 * (1.0 - an), SQRT3_2 * (1.0 - an)
             dx_a, dy_a = (1.0 - an) - x_a1, 0.0 - y_a1
             ax.plot([x_a1, (1.0 - an) + 0.05 * dx_a], [y_a1, 0.0 + 0.05 * dy_a], color="#b22222", linewidth=1.6, zorder=4)
@@ -324,12 +336,3 @@ with col_meta:
     )
     st.dataframe(summary_df, width="stretch", key="rock_qapf_table")
     st.metric("Total Cacahan", f"{total_cnt}")
-
-    csv_out = summary_df.to_csv(index=False).encode("utf-8")
-    st.download_button(
-        "Unduh Rekap (CSV)",
-        data=csv_out,
-        file_name=f"qapf_{file_suffix}.csv",
-        mime="text/csv",
-        key="rock_qapf_csv",
-    )
