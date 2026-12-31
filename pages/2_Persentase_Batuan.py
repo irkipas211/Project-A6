@@ -6,7 +6,7 @@ import streamlit as st
 
 st.set_page_config(page_title="Persentase Batuan", page_icon="🪨", layout="wide")
 st.title("🪨 Persentase Batuan — Klasifikasi Terner")
-st.caption("Pilih jenis diagram klasifikasi, masukkan data, lalu lihat tabel perhitungan dan plot ternernya.")
+st.caption("Beralih antar tab untuk diagram QAPF atau segitiga A-P-F dengan tabel perhitungan di bawahnya.")
 
 SQRT3_2 = np.sqrt(3.0) / 2.0
 
@@ -208,8 +208,7 @@ def draw_qapf_base(ax, mode: str, show_guides: bool, q_val=None, af_val=None, p_
             qn = q_val / total
             an = af_val / total
             pn = p_val / total
-            px, py = ternary_to_xy(an, pn, qn)
-            ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [py, py], color="#b22222", linewidth=1.6, zorder=4)
+            ax.plot([0.5 * qn, 1.0 - 0.5 * qn], [SQRT3_2 * qn, SQRT3_2 * qn], color="#b22222", linewidth=1.6, zorder=4)
             ax.plot([0.5 + 0.5 * pn, pn], [SQRT3_2 * (1.0 - pn), 0.0], color="#b22222", linewidth=1.6, zorder=4)
             ax.plot([0.5 * (1.0 - an), 1.0 - an], [SQRT3_2 * (1.0 - an), 0.0], color="#b22222", linewidth=1.6, zorder=4)
 
@@ -219,36 +218,65 @@ def draw_qapf_base(ax, mode: str, show_guides: bool, q_val=None, af_val=None, p_
     ax.axis("off")
 
 
-def draw_afm_base(ax, show_guides: bool, a_val=None, f_val=None, m_val=None):
+def draw_apf_base(ax, show_guides: bool, a_val=None, p_val=None, f_val=None):
+    """Segitiga A-P-F: puncak A (atas), kiri bawah P, kanan bawah F."""
     tri_x = [0.0, 1.0, 0.5, 0.0]
     tri_y = [0.0, 0.0, SQRT3_2, 0.0]
     ax.plot(tri_x, tri_y, color="black", linewidth=1.8, zorder=3)
 
-    t_curve = np.linspace(0.0, 1.0, 60)
-    cx = 0.08 + 0.65 * t_curve
-    cy = SQRT3_2 * (0.12 + 0.58 * (t_curve**1.4) * (1.0 - 0.35 * t_curve))
-    ax.plot(cx, cy, color="#444444", linewidth=1.2, linestyle="--", zorder=2)
+    # Grid garis 20%, 40%, 60%, 80% halus sebagai panduan baca terner
+    for frac in [0.2, 0.4, 0.6, 0.8]:
+        ax.plot([0.5 * frac, 1.0 - 0.5 * frac], [SQRT3_2 * frac, SQRT3_2 * frac], color="#bbbbbb", linewidth=0.8, zorder=1)
+        ax.plot([frac, 0.5 * frac], [0.0, SQRT3_2 * frac], color="#bbbbbb", linewidth=0.8, zorder=1)
+        ax.plot([frac, 0.5 + 0.5 * frac], [0.0, SQRT3_2 * (1.0 - frac)], color="#bbbbbb", linewidth=0.8, zorder=1)
 
-    ax.text(0.5, SQRT3_2 + 0.032, "A (Na₂O + K₂O)", fontsize=11, fontweight="bold", ha="center", va="bottom")
-    ax.text(-0.04, -0.058, "F (FeOt)", fontsize=11, fontweight="bold", ha="center", va="top")
-    ax.text(1.04, -0.058, "M (MgO)", fontsize=11, fontweight="bold", ha="center", va="top")
+    for t in range(10, 100, 10):
+        f = t / 100.0
+        xl, yl = 0.5 * f, SQRT3_2 * f
+        ax.plot([xl, xl - 0.010], [yl, yl], color="black", linewidth=1.0, zorder=3)
+        ax.text(xl - 0.018, yl, f"{t}", fontsize=8.5, fontweight="bold", ha="right", va="center")
 
-    ax.text(0.28, SQRT3_2 * 0.20, "Tholeiitic", fontsize=9, fontweight="bold", ha="center", va="center")
-    ax.text(0.62, SQRT3_2 * 0.38, "Calc-alkaline", fontsize=9, fontweight="bold", ha="center", va="center")
+        xr, yr = 0.5 + 0.5 * f, SQRT3_2 * (1.0 - f)
+        ax.plot([xr, xr + 0.010], [yr, yr], color="black", linewidth=1.0, zorder=3)
+        ax.text(xr + 0.018, yr, f"{t}", fontsize=8.5, fontweight="bold", ha="left", va="center")
 
-    if show_guides and a_val is not None and f_val is not None and m_val is not None:
-        total = a_val + f_val + m_val
+        xb = f
+        ax.plot([xb, xb], [0.0, -0.012], color="black", linewidth=1.0, zorder=3)
+        ax.text(xb, -0.022, f"{100 - t}", fontsize=8.5, fontweight="bold", ha="center", va="top")
+
+    ax.text(0.5, SQRT3_2 + 0.032, "A (Alkali Feldspar)", fontsize=11, fontweight="bold", ha="center", va="bottom")
+    ax.text(-0.04, -0.058, "P (Plagioklas)", fontsize=11, fontweight="bold", ha="center", va="top")
+    ax.text(1.04, -0.058, "F (Feldspatoid)", fontsize=11, fontweight="bold", ha="center", va="top")
+
+    if show_guides and a_val is not None and p_val is not None and f_val is not None:
+        total = a_val + p_val + f_val
         if total > 0:
-            an, fn, mn = a_val / total, f_val / total, m_val / total
-            px, py = ternary_to_xy(fn, mn, an)
-            ax.plot([0.5 * an, 1.0 - 0.5 * an], [py, py], color="#b22222", linewidth=1.5, zorder=4)
-            ax.plot([0.5 + 0.5 * mn, mn], [SQRT3_2 * (1.0 - mn), 0.0], color="#b22222", linewidth=1.5, zorder=4)
-            ax.plot([0.5 * (1.0 - fn), 1.0 - fn], [SQRT3_2 * (1.0 - fn), 0.0], color="#b22222", linewidth=1.5, zorder=4)
+            an = a_val / total
+            pn = p_val / total
+            fn = f_val / total
+            ax.plot([0.5 * an, 1.0 - 0.5 * an], [SQRT3_2 * an, SQRT3_2 * an], color="#b22222", linewidth=1.6, zorder=4)
+            ax.plot([0.5 + 0.5 * fn, fn], [SQRT3_2 * (1.0 - fn), 0.0], color="#b22222", linewidth=1.6, zorder=4)
+            ax.plot([0.5 * (1.0 - pn), 1.0 - pn], [SQRT3_2 * (1.0 - pn), 0.0], color="#b22222", linewidth=1.6, zorder=4)
 
     ax.set_xlim(-0.14, 1.14)
     ax.set_ylim(-0.11, SQRT3_2 + 0.09)
     ax.set_aspect("equal")
     ax.axis("off")
+
+
+def render_calc_table(title: str, rows: list[tuple[str, int, float]], total_cnt: int, has_data: bool, footer_text: str):
+    body_rows = "".join(
+        f"<tr><td class='qap-label'>{lbl}</td><td class='qap-calc'>"
+        f"<span class='qap-frac'><span class='qap-num'>{cnt}</span><span class='qap-den'>{total_cnt}</span></span>"
+        f"&times; 100% = {fmt_id(pct) + ' %' if has_data else '0,00 %'}</td></tr>"
+        for lbl, cnt, pct in rows
+    )
+    st.markdown(
+        f"<table class='qap-table'><tr><th colspan='2' class='qap-header'>{title}</th></tr>"
+        f"{body_rows}"
+        f"<tr><td colspan='2' class='qap-header'>{footer_text}</td></tr></table>",
+        unsafe_allow_html=True,
+    )
 
 
 st.markdown(
@@ -262,6 +290,7 @@ st.markdown(
             font-size: 1rem;
             border: 1.5px solid rgba(128, 128, 128, 0.55);
             border-color: color-mix(in srgb, var(--text-color, currentColor) 45%, transparent);
+            margin-top: 0.75rem;
             margin-bottom: 1rem;
         }
         .qap-table th, .qap-table td {
@@ -303,139 +332,164 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-diagram_mode = st.selectbox(
-    "Pilih Diagram Klasifikasi",
-    options=[
-        "QAPF Vulkanik (Q-A-P)",
-        "QAPF Plutonik (Q-A-P)",
-        "AFM (A-F-M)",
-    ],
-    key="rock_diagram_select",
-)
+tab_qapf, tab_apf = st.tabs(["Segitiga QAPF (Q-A-P)", "Segitiga A-P-F"])
 
-if diagram_mode in ("QAPF Vulkanik (Q-A-P)", "QAPF Plutonik (Q-A-P)"):
+with tab_qapf:
+    diagram_mode = st.selectbox(
+        "Pilih Diagram QAPF",
+        options=["QAPF Vulkanik (Q-A-P)", "QAPF Plutonik (Q-A-P)"],
+        key="rock_qapf_mode_select",
+    )
+
     c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
     with c1:
-        v1 = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
+        q_cnt = st.number_input("Kuarsa (Q)", min_value=0, value=0, step=1, key="rock_q_cnt")
     with c2:
-        v2 = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_a_cnt")
+        a_cnt = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_a_cnt")
     with c3:
-        v3 = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_p_cnt")
+        p_cnt = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_p_cnt")
     with c4:
-        sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
-        klasifikasi_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_klas_custom")
+        sample_q = st.text_input("Label Sampel (opsional)", value="", key="rock_q_sample")
+        klas_q = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_q_klas")
 
-    labels = ("Kuarsa (Q)", "Alkali Feldspar (A)", "Plagioklas (P)")
-else:
-    c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
-    with c1:
-        v1 = st.number_input("A (Na₂O + K₂O)", min_value=0, value=0, step=1, key="rock_afm_a")
-    with c2:
-        v2 = st.number_input("F (FeOt)", min_value=0, value=0, step=1, key="rock_afm_f")
-    with c3:
-        v3 = st.number_input("M (MgO)", min_value=0, value=0, step=1, key="rock_afm_m")
-    with c4:
-        sample_label = st.text_input("Label Sampel (opsional)", value="", key="rock_sample_label")
-        klasifikasi_custom = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_klas_custom")
+    opt1, opt2 = st.columns([1, 1])
+    with opt1:
+        guides_q = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_q_guides")
+    with opt2:
+        color_q = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_q_color")
 
-    labels = ("A (Na₂O + K₂O)", "F (FeOt)", "M (MgO)")
-
-opt1, opt2 = st.columns([1, 1])
-with opt1:
-    show_guides = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_show_guides")
-with opt2:
-    point_color = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_point_color")
-
-total_cnt = v1 + v2 + v3
-has_data = total_cnt > 0
-
-if has_data:
-    p1 = (v1 / total_cnt) * 100.0
-    p2 = (v2 / total_cnt) * 100.0
-    p3 = (v3 / total_cnt) * 100.0
-    if diagram_mode == "QAPF Vulkanik (Q-A-P)":
-        auto_class = classify_qap_volcanic(p1, p2, p3)
-    elif diagram_mode == "QAPF Plutonik (Q-A-P)":
-        auto_class = classify_qap_plutonic(p1, p2, p3)
+    total_q = q_cnt + a_cnt + p_cnt
+    has_q = total_q > 0
+    if has_q:
+        q_pct = (q_cnt / total_q) * 100.0
+        a_pct = (a_cnt / total_q) * 100.0
+        p_pct = (p_cnt / total_q) * 100.0
+        auto_q = classify_qap_volcanic(q_pct, a_pct, p_pct) if diagram_mode == "QAPF Vulkanik (Q-A-P)" else classify_qap_plutonic(q_pct, a_pct, p_pct)
+        klas_q_hasil = klas_q.strip() or auto_q
     else:
-        auto_class = "Afinitas Magma AFM (cek kurva referensi)"
-    klasifikasi_hasil = klasifikasi_custom.strip() or auto_class
-else:
-    p1 = p2 = p3 = 0.0
-    klasifikasi_hasil = klasifikasi_custom.strip() or "Belum ada data (0)"
+        q_pct = a_pct = p_pct = 0.0
+        klas_q_hasil = klas_q.strip() or "Belum ada data (0)"
 
-rows = [
-    (labels[0], v1, p1),
-    (labels[1], v2, p2),
-    (labels[2], v3, p3),
-]
-body_rows = "".join(
-    f"<tr><td class='qap-label'>{lbl}</td><td class='qap-calc'>"
-    f"<span class='qap-frac'><span class='qap-num'>{cnt}</span><span class='qap-den'>{total_cnt}</span></span>"
-    f"&times; 100% = {fmt_id(pct) + ' %' if has_data else '0,00 %'}</td></tr>"
-    for lbl, cnt, pct in rows
-)
-st.markdown(
-    f"<table class='qap-table'><tr><th colspan='2' class='qap-header'>Perhitungan</th></tr>"
-    f"{body_rows}"
-    f"<tr><td colspan='2' class='qap-header'>Klasifikasi: {klasifikasi_hasil}</td></tr></table>",
-    unsafe_allow_html=True,
-)
-
-col_plot, col_meta = st.columns([1.4, 0.8])
-
-with col_plot:
-    fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
-
-    if diagram_mode in ("QAPF Vulkanik (Q-A-P)", "QAPF Plutonik (Q-A-P)"):
+    col_plot, col_meta = st.columns([1.4, 0.8])
+    with col_plot:
+        fig, ax = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
         draw_qapf_base(
             ax,
             mode=diagram_mode,
-            show_guides=show_guides and has_data,
-            q_val=p1 if has_data else None,
-            af_val=p2 if has_data else None,
-            p_val=p3 if has_data else None,
+            show_guides=guides_q and has_q,
+            q_val=q_pct if has_q else None,
+            af_val=a_pct if has_q else None,
+            p_val=p_pct if has_q else None,
         )
-        px, py = ternary_to_xy(p2, p3, p1)
+        if has_q:
+            px, py = ternary_to_xy(a_pct, p_pct, q_pct)
+            ax.scatter([px], [py], s=260, color=color_q, edgecolors="none", zorder=6)
+            if sample_q.strip():
+                ax.text(px, py + 0.032, sample_q.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+        plt.tight_layout()
+        st.pyplot(fig)
+
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+        suffix_q = sample_q.strip().replace(" ", "_") if sample_q.strip() else "plot"
+        st.download_button("Unduh Diagram QAPF (PNG)", data=buf.getvalue(), file_name=f"qapf_{suffix_q}.png", mime="image/png", key="rock_q_png")
+        plt.close(fig)
+
+    with col_meta:
+        st.subheader("Rekap Data")
+        df_q = pd.DataFrame(
+            {
+                "Komponen": ["Kuarsa (Q)", "Alkali Feldspar (A)", "Plagioklas (P)"],
+                "Input": [q_cnt, a_cnt, p_cnt],
+                "Persentase (%)": [round(q_pct, 2), round(a_pct, 2), round(p_pct, 2)],
+            }
+        )
+        st.dataframe(df_q, width="stretch", key="rock_q_table")
+        st.metric("Total Input", f"{total_q}")
+
+    render_calc_table(
+        title="Perhitungan",
+        rows=[("Kuarsa (Q)", q_cnt, q_pct), ("Alkali Feldspar (A)", a_cnt, a_pct), ("Plagioklas (P)", p_cnt, p_pct)],
+        total_cnt=total_q,
+        has_data=has_q,
+        footer_text=f"Klasifikasi: {klas_q_hasil}",
+    )
+
+with tab_apf:
+    a1, a2, a3, a4 = st.columns([1, 1, 1, 1.3])
+    with a1:
+        a_apf = st.number_input("Alkali Feldspar (A)", min_value=0, value=0, step=1, key="rock_apf_a")
+    with a2:
+        p_apf = st.number_input("Plagioklas (P)", min_value=0, value=0, step=1, key="rock_apf_p")
+    with a3:
+        f_apf = st.number_input("Feldspatoid (F)", min_value=0, value=0, step=1, key="rock_apf_f")
+    with a4:
+        sample_apf = st.text_input("Label Sampel (opsional)", value="", key="rock_apf_sample")
+        klas_apf = st.text_input("Override Klasifikasi (opsional)", value="", key="rock_apf_klas")
+
+    opt_a1, opt_a2 = st.columns([1, 1])
+    with opt_a1:
+        guides_apf = st.checkbox("Tampilkan garis proyeksi merah", value=True, key="rock_apf_guides")
+    with opt_a2:
+        color_apf = st.color_picker("Warna Titik Plot", value="#00ff00", key="rock_apf_color")
+
+    total_apf = a_apf + p_apf + f_apf
+    has_apf = total_apf > 0
+    if has_apf:
+        a_apf_pct = (a_apf / total_apf) * 100.0
+        p_apf_pct = (p_apf / total_apf) * 100.0
+        f_apf_pct = (f_apf / total_apf) * 100.0
+        klas_apf_hasil = klas_apf.strip() or "Feldspatoid-bearing / Foidite (cek sayatan tipis)"
     else:
-        draw_afm_base(
-            ax,
-            show_guides=show_guides and has_data,
-            a_val=p1 if has_data else None,
-            f_val=p2 if has_data else None,
-            m_val=p3 if has_data else None,
+        a_apf_pct = p_apf_pct = f_apf_pct = 0.0
+        klas_apf_hasil = klas_apf.strip() or "Belum ada data (0)"
+
+    # Segitiga A-P-F di atas
+    col_apf_plot, col_apf_meta = st.columns([1.4, 0.8])
+    with col_apf_plot:
+        fig_apf, ax_apf = plt.subplots(figsize=(7.5, 7.2), facecolor="white")
+        draw_apf_base(
+            ax_apf,
+            show_guides=guides_apf and has_apf,
+            a_val=a_apf_pct if has_apf else None,
+            p_val=p_apf_pct if has_apf else None,
+            f_val=f_apf_pct if has_apf else None,
         )
-        px, py = ternary_to_xy(p2, p3, p1)
+        if has_apf:
+            px, py = ternary_to_xy(p_apf_pct, f_apf_pct, a_apf_pct)
+            ax_apf.scatter([px], [py], s=260, color=color_apf, edgecolors="none", zorder=6)
+            if sample_apf.strip():
+                ax_apf.text(px, py + 0.032, sample_apf.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+        plt.tight_layout()
+        st.pyplot(fig_apf)
 
-    if has_data:
-        ax.scatter([px], [py], s=260, color=point_color, edgecolors="none", zorder=6)
-        if sample_label.strip():
-            ax.text(px, py + 0.032, sample_label.strip(), fontsize=9.5, fontweight="bold", ha="center", va="bottom", zorder=7)
+        buf_apf = io.BytesIO()
+        fig_apf.savefig(buf_apf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
+        suffix_apf = sample_apf.strip().replace(" ", "_") if sample_apf.strip() else "plot"
+        st.download_button("Unduh Diagram A-P-F (PNG)", data=buf_apf.getvalue(), file_name=f"apf_{suffix_apf}.png", mime="image/png", key="rock_apf_png")
+        plt.close(fig_apf)
 
-    plt.tight_layout()
-    st.pyplot(fig)
+    with col_apf_meta:
+        st.subheader("Rekap Data A-P-F")
+        df_apf = pd.DataFrame(
+            {
+                "Komponen": ["Alkali Feldspar (A)", "Plagioklas (P)", "Feldspatoid (F)"],
+                "Input": [a_apf, p_apf, f_apf],
+                "Persentase (%)": [round(a_apf_pct, 2), round(p_apf_pct, 2), round(f_apf_pct, 2)],
+            }
+        )
+        st.dataframe(df_apf, width="stretch", key="rock_apf_table")
+        st.metric("Total Input", f"{total_apf}")
 
-    buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=300, bbox_inches="tight", facecolor="white")
-    file_suffix = sample_label.strip().replace(" ", "_") if sample_label.strip() else "plot"
-    mode_slug = diagram_mode.split(" ")[0].lower()
-    st.download_button(
-        "Unduh Diagram (PNG)",
-        data=buf.getvalue(),
-        file_name=f"{mode_slug}_{file_suffix}.png",
-        mime="image/png",
-        key="rock_diagram_png",
+    # Tabel perhitungan A, P, F di bawah segitiga
+    render_calc_table(
+        title="Perhitungan A-P-F",
+        rows=[
+            ("Alkali Feldspar (A)", a_apf, a_apf_pct),
+            ("Plagioklas (P)", p_apf, p_apf_pct),
+            ("Feldspatoid (F)", f_apf, f_apf_pct),
+        ],
+        total_cnt=total_apf,
+        has_data=has_apf,
+        footer_text=f"Klasifikasi: {klas_apf_hasil}",
     )
-    plt.close(fig)
-
-with col_meta:
-    st.subheader("Rekap Data")
-    summary_df = pd.DataFrame(
-        {
-            "Komponen": list(labels),
-            "Input": [v1, v2, v3],
-            "Persentase (%)": [round(p1, 2), round(p2, 2), round(p3, 2)],
-        }
-    )
-    st.dataframe(summary_df, width="stretch", key="rock_summary_table")
-    st.metric("Total Input", f"{total_cnt}")
