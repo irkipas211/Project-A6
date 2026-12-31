@@ -11,21 +11,8 @@ st.markdown(
     """
     <style>
         [data-testid="stSidebarNav"] { display: none; }
-        .request-note-wrap {
-            display: flex;
-            justify-content: center;
-            margin-top: 2.25rem;
-            margin-bottom: 1.5rem;
-        }
-        .request-note-box {
-            display: inline-block;
-            padding: 0.45rem 0.95rem;
-            border-radius: 999px;
-            border: 1px solid rgba(128, 128, 128, 0.35);
-            background-color: var(--secondary-background-color, rgba(128, 128, 128, 0.12));
-            color: var(--text-color, inherit);
-            font-size: 0.85rem;
-            text-align: center;
+        .footer-spacer {
+            height: 6rem;
         }
     </style>
     """,
@@ -57,14 +44,8 @@ with col2:
         )
         st.page_link("pages/2_Persentase_Batuan.py", label="Buka Persentase Batuan", icon="🪨")
 
-st.markdown(
-    """
-    <div class="request-note-wrap">
-        <div class="request-note-box">Jika Mau Request DM ajah Ig @ir.kipas21</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+st.markdown('<div class="footer-spacer"></div>', unsafe_allow_html=True)
+st.info("Jika Mau Request DM ajah Ig @ir.kipas21")
 
 st.divider()
 st.markdown(
