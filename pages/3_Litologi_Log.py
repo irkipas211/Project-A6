@@ -65,6 +65,48 @@ LITH_STYLE = {
     "Andesit": {"color": "#6c757d", "hatch": "++", "grain": "cobb"},
 }
 
+REQUIRED_COLUMNS = [
+    "Bottom_m",
+    "Top_m",
+    "Litologi",
+    "Grain",
+    "Warna_Hex",
+    "Hatch",
+    "Struktur",
+    "Callout_Simbol",
+    "Station",
+    "Notes",
+    "Age",
+    "Unit",
+]
+
+COLUMN_ALIASES = {
+    "bottom_m": "Bottom_m",
+    "bottom": "Bottom_m",
+    "kedalaman_awal": "Bottom_m",
+    "top_m": "Top_m",
+    "top": "Top_m",
+    "kedalaman_akhir": "Top_m",
+    "litologi": "Litologi",
+    "lithology": "Litologi",
+    "grain": "Grain",
+    "warna_hex": "Warna_Hex",
+    "color": "Warna_Hex",
+    "hatch": "Hatch",
+    "struktur": "Struktur",
+    "structures": "Struktur",
+    "callout_simbol": "Callout_Simbol",
+    "callout": "Callout_Simbol",
+    "station": "Station",
+    "station_code": "Station",
+    "notes": "Notes",
+    "deskripsi": "Notes",
+    "age": "Age",
+    "umur": "Age",
+    "unit": "Unit",
+    "geological_unit": "Unit",
+}
+
 DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
     [
         {
@@ -139,6 +181,41 @@ DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
         },
     ]
 )
+
+
+def normalize_layers_df(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    rename_map = {}
+    for col in out.columns:
+        key = str(col).strip().lower().replace(" ", "_")
+        if key in COLUMN_ALIASES:
+            rename_map[col] = COLUMN_ALIASES[key]
+    if rename_map:
+        out = out.rename(columns=rename_map)
+
+    for col in REQUIRED_COLUMNS:
+        if col not in out.columns:
+            out[col] = 0.0 if col in ("Bottom_m", "Top_m") else ""
+
+    out["Bottom_m"] = pd.to_numeric(out["Bottom_m"], errors="coerce").fillna(0.0)
+    out["Top_m"] = pd.to_numeric(out["Top_m"], errors="coerce").fillna(0.0)
+    for col in (
+        "Litologi",
+        "Grain",
+        "Warna_Hex",
+        "Hatch",
+        "Struktur",
+        "Callout_Simbol",
+        "Station",
+        "Notes",
+        "Age",
+        "Unit",
+    ):
+        out[col] = out[col].fillna("").astype(str)
+
+    out.loc[out["Litologi"].str.strip() == "", "Litologi"] = "Batupasir Sedang"
+    out.loc[out["Grain"].str.strip() == "", "Grain"] = "m"
+    return out[REQUIRED_COLUMNS]
 
 
 def get_paper_dims_cm(paper: str, orientation: str) -> tuple[float, float]:
@@ -445,6 +522,8 @@ def fig_to_bytes(fig, fmt: str = "pdf", dpi: int = 300) -> bytes:
 # --- STATE INISIALISASI ---
 if "log_layers_df" not in st.session_state:
     st.session_state["log_layers_df"] = DEFAULT_COMPOSITE_ROWS.copy()
+else:
+    st.session_state["log_layers_df"] = normalize_layers_df(st.session_state["log_layers_df"])
 
 # --- PENGATURAN KERTAS & SKALA ---
 with st.container(border=True):
@@ -480,9 +559,25 @@ with tab_hdr:
         hdr_catatan = st.text_input("Catatan Header", value="Rekonstruksi urutan satuan lapangan", key="log_hdr_notes")
 
 with tab_body:
-    up_csv = st.file_uploader("Unggah CSV lapisan (opsional)", type=["csv"], key="log_csv_up")
+    col_u, col_r = st.columns([4, 1])
+    with col_u:
+        up_csv = st.file_uploader("Unggah CSV lapisan (opsional)", type=["csv"], key="log_csv_up")
+    with col_r:
+        st.write("")
+        if st.button("Reset Default", key="log_reset_df"):
+            st.session_state["log_layers_df"] = DEFAULT_COMPOSITE_ROWS.copy()
+            st.session_state.pop("log_csv_sig", None)
+            st.rerun()
+
     if up_csv is not None:
-        st.session_state["log_layers_df"] = pd.read_csv(up_csv)
+        upload_sig = (up_csv.name, up_csv.size)
+        if st.session_state.get("log_csv_sig") != upload_sig:
+            try:
+                raw_csv = pd.read_csv(up_csv)
+                st.session_state["log_layers_df"] = normalize_layers_df(raw_csv)
+                st.session_state["log_csv_sig"] = upload_sig
+            except Exception as exc:
+                st.error(f"Gagal membaca CSV: {exc}")
 
     edited_df = st.data_editor(
         st.session_state["log_layers_df"],
@@ -495,7 +590,7 @@ with tab_body:
         },
         key="log_layers_editor",
     )
-    st.session_state["log_layers_df"] = edited_df
+    st.session_state["log_layers_df"] = normalize_layers_df(edited_df)
 
 with tab_ftr:
     f1, f2 = st.columns(2)
@@ -526,11 +621,16 @@ footer_payload = {
 }
 
 # --- HITUNG RENTANG & SKALA ---
-valid_df = edited_df.copy()
+valid_df = normalize_layers_df(edited_df)
 if len(valid_df) > 0:
-    y_min = float(pd.to_numeric(valid_df["Bottom_m"], errors="coerce").min())
-    y_max = float(pd.to_numeric(valid_df["Top_m"], errors="coerce").max())
-    if np.isnan(y_min) or np.isnan(y_max) or y_max <= y_min:
+    b_series = pd.to_numeric(valid_df["Bottom_m"], errors="coerce").dropna()
+    t_series = pd.to_numeric(valid_df["Top_m"], errors="coerce").dropna()
+    if len(b_series) > 0 and len(t_series) > 0:
+        y_min = float(b_series.min())
+        y_max = float(t_series.max())
+        if y_max <= y_min:
+            y_min, y_max = 0.0, 10.0
+    else:
         y_min, y_max = 0.0, 10.0
 else:
     y_min, y_max = 0.0, 10.0
