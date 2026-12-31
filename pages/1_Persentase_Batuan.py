@@ -26,7 +26,7 @@ if mode == "Input manual (persen / jumlah)":
     df = st.data_editor(
         default_df,
         num_rows="dynamic",
-        use_container_width=True,
+        width="stretch",
         key="rock_manual_editor",
     )
     komponen_col = "Komponen"
@@ -39,7 +39,7 @@ else:
     )
     if uploaded is not None:
         raw_df = pd.read_csv(uploaded)
-        st.dataframe(raw_df, use_container_width=True, key="rock_csv_preview")
+        st.dataframe(raw_df, width="stretch", key="rock_csv_preview")
 
         cols = raw_df.columns.tolist()
         num_cols = raw_df.select_dtypes(include="number").columns.tolist()
@@ -70,7 +70,7 @@ if df is not None and not df.empty:
             st.subheader("Rekap Persentase")
             st.dataframe(
                 clean[[komponen_col, nilai_col, "Persentase (%)"]].round(2),
-                use_container_width=True,
+                width="stretch",
                 key="rock_summary_table",
             )
             st.metric("Total Nilai Awal", f"{total:g}")
@@ -98,7 +98,7 @@ if df is not None and not df.empty:
                 ax.axis("equal")
 
             plt.tight_layout()
-            st.pyplot(fig, key="rock_matplotlib_chart")
+            st.pyplot(fig)
 
             buf = io.BytesIO()
             fig.savefig(buf, format="png", dpi=300, bbox_inches="tight")
