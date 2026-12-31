@@ -17,6 +17,10 @@ DIAGRAM_MODES = [
 
 APF_FIELD_OPTIONS = [
     "Otomatis (dari input A, P, F)",
+    "foid-bearing alkali feldspar trachyte",
+    "foid-bearing trachyte",
+    "foid-bearing latite",
+    "foid-bearing Andesit/Basalt",
     "phonolite",
     "tephritic phonolite",
     "phonolitic basanite",
@@ -53,6 +57,19 @@ def apf_to_xy(a_pct: float, p_pct: float, f_pct: float):
 def _ratio_line_x(r: float, q_frac: float) -> float:
     t = q_frac / 0.60
     return (1.0 - t) * r + t * (0.3 + 0.4 * r)
+
+
+def _apf_ratio_x(r: float, f_frac: float) -> float:
+    """Interpolasi garis rasio P/(A+P) pada segitiga terbalik A-P-F (F di bawah)."""
+    if f_frac <= 0.10:
+        t = f_frac / 0.10
+        return (1.0 - t) * r + t * (0.10 + 0.80 * r)
+    if f_frac <= 0.60:
+        t = (f_frac - 0.10) / 0.50
+        x0 = 0.10 + 0.80 * r
+        x1 = 0.50 + 0.40 * (r - 0.50)
+        return (1.0 - t) * x0 + t * x1
+    return 0.50
 
 
 def classify_streckeisen_volcanic(q_pct: float, a_pct: float, p_pct: float) -> str:
@@ -109,9 +126,15 @@ def classify_apf_field(a_pct: float, p_pct: float, f_pct: float) -> str:
         if p_ratio < 50:
             return "tephritic phonolite"
         if p_ratio < 90:
-            return "phonolitic basanite"
+            return "phonolitic basanite / phonolitic tephrite"
         return "basanite tephrite"
-    return "foid-bearing trachyte / latite"
+    if p_ratio < 10:
+        return "foid-bearing alkali feldspar trachyte"
+    if p_ratio < 35:
+        return "foid-bearing trachyte"
+    if p_ratio < 65:
+        return "foid-bearing latite"
+    return "foid-bearing Andesit/Basalt"
 
 
 def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=None, p_val=None):
@@ -200,81 +223,134 @@ def draw_streckeisen_volcanic(ax, show_guides: bool = True, q_val=None, a_val=No
 
 
 def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None, p_val=None, f_val=None):
-    tri_x = [0.0, 1.0, 0.5, 0.0]
-    tri_y = [0.0, 0.0, -SQRT3_2, 0.0]
-    ax.plot(tri_x, tri_y, color="#4a4a4a", linewidth=1.6, zorder=3)
+    """Segitiga terbalik A-P-F sesuai rujukan (F di bawah), dengan tick & angka sisi seperti segitiga atas."""
+    # Outline segitiga utama: A kiri atas [0,0], P kanan atas [1,0], F bawah [0.5, -SQRT3_2]
+    ax.plot([0.0, 1.0, 0.5, 0.0], [0.0, 0.0, -SQRT3_2, 0.0], color="black", linewidth=1.8, zorder=3)
 
+    # Garis horizontal F = 10%, 60%, 90%
+    for f_frac, lw in [(0.10, 1.3), (0.60, 1.5), (0.90, 1.3)]:
+        ax.plot(
+            [0.5 * f_frac, 1.0 - 0.5 * f_frac],
+            [-SQRT3_2 * f_frac, -SQRT3_2 * f_frac],
+            color="black",
+            linewidth=lw,
+            zorder=2,
+        )
+
+    # Garis rasio P/(A+P) = 0.10, 0.35, 0.65, 0.90
+    for r in [0.10, 0.35, 0.65, 0.90]:
+        x_top = r
+        x_10 = _apf_ratio_x(r, 0.10)
+        x_60 = _apf_ratio_x(r, 0.60)
+        ax.plot([x_top, x_10], [0.0, -SQRT3_2 * 0.10], color="black", linewidth=1.2, zorder=2)
+        if r in (0.10, 0.90):
+            ax.plot([x_10, x_60], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.60], color="black", linewidth=1.3, zorder=2)
+
+    # Garis tengah 50% pada zona F 10-60% dan 60-90%
+    ax.plot([0.50, 0.50], [-SQRT3_2 * 0.10, -SQRT3_2 * 0.90], color="black", linewidth=1.3, zorder=2)
+
+    # Highlight bidang terpilih
     polygons = {
+        "foid-bearing alkali feldspar trachyte": (
+            [0.0, 0.10, _apf_ratio_x(0.10, 0.10), 0.05],
+            [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10],
+        ),
+        "foid-bearing trachyte": (
+            [0.10, 0.35, _apf_ratio_x(0.35, 0.10), _apf_ratio_x(0.10, 0.10)],
+            [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10],
+        ),
+        "foid-bearing latite": (
+            [0.35, 0.65, _apf_ratio_x(0.65, 0.10), _apf_ratio_x(0.35, 0.10)],
+            [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10],
+        ),
+        "foid-bearing Andesit/Basalt": (
+            [0.65, 1.0, 0.95, _apf_ratio_x(0.65, 0.10)],
+            [0.0, 0.0, -SQRT3_2 * 0.10, -SQRT3_2 * 0.10],
+        ),
         "phonolite": (
-            [0.10, 0.50, 0.50 + 0.5 * 0.40, 0.10 + 0.5 * 0.40],
-            [0.0, 0.0, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
+            [_apf_ratio_x(0.10, 0.10), 0.50, 0.50, _apf_ratio_x(0.10, 0.60)],
+            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
         ),
         "tephritic phonolite": (
-            [0.10, 0.50, 0.50, 0.10 + 0.5 * 0.40],
-            [0.0, 0.0, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
+            [_apf_ratio_x(0.10, 0.10), 0.50, 0.50, _apf_ratio_x(0.10, 0.60)],
+            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
         ),
         "phonolitic basanite": (
-            [0.50, 0.90, 0.50 + 0.5 * 0.40, 0.50],
-            [0.0, 0.0, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
+            [0.50, _apf_ratio_x(0.90, 0.10), _apf_ratio_x(0.90, 0.60), 0.50],
+            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
         ),
         "phonolitic tephrite": (
-            [0.50, 0.90, 0.50 + 0.5 * 0.40, 0.50],
-            [0.0, 0.0, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
+            [0.50, _apf_ratio_x(0.90, 0.10), _apf_ratio_x(0.90, 0.60), 0.50],
+            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
         ),
         "basanite tephrite": (
-            [0.90, 1.0, 0.50 + 0.5 * 0.40, 0.50 + 0.5 * 0.40],
-            [0.0, 0.0, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
+            [_apf_ratio_x(0.90, 0.10), 0.95, 0.70, _apf_ratio_x(0.90, 0.60)],
+            [-SQRT3_2 * 0.10, -SQRT3_2 * 0.10, -SQRT3_2 * 0.60, -SQRT3_2 * 0.60],
         ),
         "phonolitic foidite": (
-            [0.10 + 0.5 * 0.40, 0.50, 0.50, 0.5 * 0.90],
+            [_apf_ratio_x(0.10, 0.60), 0.50, 0.50, 0.45],
             [-SQRT3_2 * 0.60, -SQRT3_2 * 0.60, -SQRT3_2 * 0.90, -SQRT3_2 * 0.90],
         ),
         "tephritic foidite": (
-            [0.50, 0.50 + 0.5 * 0.40, 1.0 - 0.5 * 0.90, 0.50],
+            [0.50, _apf_ratio_x(0.90, 0.60), 0.55, 0.50],
             [-SQRT3_2 * 0.60, -SQRT3_2 * 0.60, -SQRT3_2 * 0.90, -SQRT3_2 * 0.90],
         ),
         "foidite": (
-            [0.5 * 0.90, 1.0 - 0.5 * 0.90, 0.50],
+            [0.45, 0.55, 0.50],
             [-SQRT3_2 * 0.90, -SQRT3_2 * 0.90, -SQRT3_2],
         ),
     }
-
     if selected_field in polygons:
         px_poly, py_poly = polygons[selected_field]
-        ax.fill(px_poly, py_poly, color="#4cc9f0", alpha=0.80, zorder=1)
+        ax.fill(px_poly, py_poly, color="#4cc9f0", alpha=0.55, zorder=1)
 
-    for f_frac, lw in [(0.60, 1.3), (0.90, 1.1)]:
-        ax.plot([0.5 * f_frac, 1.0 - 0.5 * f_frac], [-SQRT3_2 * f_frac, -SQRT3_2 * f_frac], color="#4a4a4a", linewidth=lw, zorder=2)
-
-    ax.plot([0.10, 0.10 + 0.5 * 0.60], [0.0, -SQRT3_2 * 0.60], color="#4a4a4a", linewidth=1.2, zorder=2)
-    ax.plot([0.90, 1.0 - 0.5 * 0.60], [0.0, -SQRT3_2 * 0.60], color="#4a4a4a", linewidth=1.2, zorder=2)
-    ax.plot([0.50, 0.50], [0.0, -SQRT3_2 * 0.90], color="#4a4a4a", linewidth=1.3, zorder=2)
-
-    for t in [60, 90]:
+    # Tick marks & angka 10..90 di sisi kiri dan kanan (mirip segitiga atas)
+    for t in range(10, 100, 10):
         f = t / 100.0
         xl, yl = 0.5 * f, -SQRT3_2 * f
-        xr, yr = 0.5 + 0.5 * f, -SQRT3_2 * f
-        ax.text(xl - 0.018, yl, f"{t}", fontsize=8.5, fontweight="bold", color="#4a4a4a", ha="right", va="center")
-        ax.text(xr + 0.018, yr, f"{t}", fontsize=8.5, fontweight="bold", color="#4a4a4a", ha="left", va="center")
+        ax.plot([xl, xl - 0.010], [yl, yl], color="black", linewidth=1.0, zorder=3)
+        ax.text(xl - 0.018, yl, f"{t}", fontsize=8.5, fontweight="bold", ha="right", va="center")
 
-    ax.text(0.10, 0.015, "10", fontsize=8, color="#4a4a4a", ha="center", va="bottom")
-    ax.text(0.50, 0.015, "50", fontsize=8, color="#4a4a4a", ha="center", va="bottom")
-    ax.text(0.90, 0.015, "90", fontsize=8, color="#4a4a4a", ha="center", va="bottom")
-    ax.text(1.018, -0.02, "10", fontsize=8.5, fontweight="bold", color="#4a4a4a", ha="left", va="center")
+        xr, yr = 1.0 - 0.5 * f, -SQRT3_2 * f
+        ax.plot([xr, xr + 0.010], [yr, yr], color="black", linewidth=1.0, zorder=3)
+        ax.text(xr + 0.018, yr, f"{t}", fontsize=8.5, fontweight="bold", ha="left", va="center")
 
-    ax.text(-0.06, 0.0, "A", fontsize=14, fontweight="bold", color="#4a4a4a", ha="right", va="center")
-    ax.text(1.06, 0.0, "P", fontsize=14, fontweight="bold", color="#4a4a4a", ha="left", va="center")
-    ax.text(0.5, -SQRT3_2 - 0.032, "F", fontsize=14, fontweight="bold", color="#4a4a4a", ha="center", va="top")
+    # Angka 0 dan 100 di sudut
+    ax.text(-0.018, 0.005, "0", fontsize=8.5, fontweight="bold", ha="right", va="center")
+    ax.text(1.018, 0.005, "0", fontsize=8.5, fontweight="bold", ha="left", va="center")
+    ax.text(0.475, -SQRT3_2, "100", fontsize=8.5, fontweight="bold", ha="right", va="center")
+    ax.text(0.525, -SQRT3_2, "100", fontsize=8.5, fontweight="bold", ha="left", va="center")
 
-    ax.text(0.24, -SQRT3_2 * 0.34, "phonolite", fontsize=8.2, color="#333333", ha="center", va="center", rotation=-58)
-    ax.text(0.37, -SQRT3_2 * 0.30, "tephritic\nphonolite", fontsize=8.5, color="#333333", ha="center", va="center")
-    ax.text(0.66, -SQRT3_2 * 0.22, "phonolitic\nbasanite", fontsize=8.2, color="#333333", ha="center", va="center")
-    ax.text(0.66, -SQRT3_2 * 0.44, "phonolitic\ntephrite", fontsize=8.2, color="#333333", ha="center", va="center")
-    ax.text(0.84, -SQRT3_2 * 0.34, "basanite tephrite", fontsize=8.0, color="#333333", ha="center", va="center", rotation=58)
-    ax.text(0.39, -SQRT3_2 * 0.74, "phonolitic\nfoidite", fontsize=7.5, color="#333333", ha="center", va="center")
-    ax.text(0.61, -SQRT3_2 * 0.74, "tephritic\nfoidite", fontsize=7.5, color="#333333", ha="center", va="center")
-    ax.text(0.50, -SQRT3_2 * 0.94, "foidite", fontsize=7.5, color="#333333", ha="center", va="center")
+    # Angka rasio 10, 50, 90 di batas F=10%
+    ax.text(0.185, -SQRT3_2 * 0.115, "10", fontsize=8, fontweight="bold", ha="center", va="top")
+    ax.text(0.505, -SQRT3_2 * 0.115, "50", fontsize=8, fontweight="bold", ha="center", va="top")
+    ax.text(0.835, -SQRT3_2 * 0.115, "90", fontsize=8, fontweight="bold", ha="center", va="top")
 
+    # Label sudut
+    ax.text(-0.05, 0.058, "A", fontsize=12.5, fontweight="bold", ha="center", va="bottom")
+    ax.text(1.04, 0.058, "P", fontsize=12.5, fontweight="bold", ha="center", va="bottom")
+    ax.text(0.5, -SQRT3_2 - 0.042, "F", fontsize=12.5, fontweight="bold", ha="center", va="top")
+
+    # Label bidang sesuai rujukan + ujung kanan atas "foid-bearing Andesit/Basalt"
+    ax.text(0.225, -SQRT3_2 * 0.048, "foid-bearing\ntrachyte", fontsize=6.4, fontweight="bold", ha="center", va="center", linespacing=1.0)
+    ax.text(0.50, -SQRT3_2 * 0.048, "foid-bearing\nlatite", fontsize=6.4, fontweight="bold", ha="center", va="center", linespacing=1.0)
+    ax.text(0.815, -SQRT3_2 * 0.048, "foid-bearing\nAndesit/Basalt", fontsize=6.0, fontweight="bold", ha="center", va="center", linespacing=1.0)
+
+    # Leader line ke foid-bearing alkali feldspar trachyte
+    ax.plot([0.04, -0.05], [-SQRT3_2 * 0.045, -SQRT3_2 * 0.24], color="black", linewidth=1.0, zorder=4)
+    ax.text(-0.075, -SQRT3_2 * 0.31, "foid-bearing\nalkali feldspar\ntrachyte", fontsize=6.2, fontweight="bold", ha="center", va="center", linespacing=1.05)
+
+    ax.text(0.225, -SQRT3_2 * 0.34, "phonolite", fontsize=7.6, fontweight="bold", ha="center", va="center", rotation=-60)
+    ax.text(0.375, -SQRT3_2 * 0.30, "tephritic\nphonolite", fontsize=8.0, fontweight="bold", ha="center", va="center")
+    ax.text(0.645, -SQRT3_2 * 0.23, "phonolitic\nbasanite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.645, -SQRT3_2 * 0.45, "phonolitic\ntephrite", fontsize=7.5, fontweight="bold", ha="center", va="center")
+    ax.text(0.815, -SQRT3_2 * 0.34, "basanite tephrite", fontsize=7.2, fontweight="bold", ha="center", va="center", rotation=60)
+
+    ax.text(0.415, -SQRT3_2 * 0.74, "phonolitic\nfoidite", fontsize=6.8, fontweight="bold", ha="center", va="center")
+    ax.text(0.585, -SQRT3_2 * 0.74, "tephritic\nfoidite", fontsize=6.8, fontweight="bold", ha="center", va="center")
+    ax.text(0.50, -SQRT3_2 * 0.945, "foidite", fontsize=6.5, fontweight="bold", ha="center", va="center")
+
+    # 3 garis proyeksi merah berhenti pas di tepi segitiga
     if show_guides and a_val is not None and p_val is not None and f_val is not None:
         total = a_val + p_val + f_val
         if total > 0:
@@ -283,8 +359,8 @@ def draw_apf_lower(ax, selected_field: str, show_guides: bool = True, a_val=None
             ax.plot([0.5 + 0.5 * pn, pn], [-SQRT3_2 * (1.0 - pn), 0.0], color="#b22222", linewidth=1.6, zorder=4)
             ax.plot([0.5 * (1.0 - an), 1.0 - an], [-SQRT3_2 * (1.0 - an), 0.0], color="#b22222", linewidth=1.6, zorder=4)
 
-    ax.set_xlim(-0.16, 1.16)
-    ax.set_ylim(-SQRT3_2 - 0.10, 0.06)
+    ax.set_xlim(-0.18, 1.16)
+    ax.set_ylim(-SQRT3_2 - 0.11, 0.11)
     ax.set_aspect("equal")
     ax.axis("off")
 
@@ -371,7 +447,6 @@ with st.container(border=True):
 
 # 2. Tata letak identik: Input -> Tabel Perhitungan -> Plot & Rekap Data
 if diagram_mode == DIAGRAM_MODES[0]:
-    # --- SEGITIGA ATAS (QAPF Vulkanik) ---
     with st.container(border=True):
         st.subheader("Input Jumlah Titik / Cacahan (Q, A, P)")
         c1, c2, c3 = st.columns(3)
@@ -450,7 +525,6 @@ if diagram_mode == DIAGRAM_MODES[0]:
             st.metric("Total Cacahan QAP", f"{total_qap}")
 
 else:
-    # --- SEGITIGA BAWAH (A-P-F) ---
     with st.container(border=True):
         st.subheader("Input Jumlah Titik / Cacahan (A, P, F)")
         c1, c2, c3, c4 = st.columns([1, 1, 1, 1.3])
@@ -491,7 +565,7 @@ else:
     with st.container(border=True):
         col_plot, col_meta = st.columns([1.4, 0.8])
         with col_plot:
-            fig_low, ax_low = plt.subplots(figsize=(7.5, 6.2), facecolor="white")
+            fig_low, ax_low = plt.subplots(figsize=(7.5, 6.8), facecolor="white")
             draw_apf_lower(
                 ax_low,
                 selected_field=active_field,
