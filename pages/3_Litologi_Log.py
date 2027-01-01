@@ -449,6 +449,7 @@ def render_compact_callout_log(
     lith_style_map: dict,
     w_cm: float,
     h_cm: float,
+    tick_step: float = 1.0,
     invert_y: bool = False,
     show_cross_gaps: bool = True,
     show_thickness: bool = True,
@@ -474,24 +475,46 @@ def render_compact_callout_log(
     y_span = max(y_max - y_min, 1e-6)
 
     fig_h_in = max(min(h_cm * INCH_PER_CM, 18.0), max(len(rows) * 0.95, 7.0))
-    fig_w_in = max(min(w_cm * INCH_PER_CM, 11.0), 6.5)
+    fig_w_in = max(min(w_cm * INCH_PER_CM, 9.2), 6.6)
 
     fig, ax = plt.subplots(figsize=(fig_w_in, fig_h_in), facecolor="white")
-    ax.set_xlim(0.0, 10.0)
-    ax.set_ylim(y_min - y_span * 0.03, y_max + y_span * 0.03)
+    scale_x = 1.15
+    col_x0 = 1.45
+    col_w = 1.25
+    col_x1 = col_x0 + col_w
+    text_x = col_x1 + 0.16
+
+    ax.set_xlim(0.0, 7.4)
+    y_lo_lim = y_min - y_span * 0.03
+    y_hi_lim = y_max + y_span * 0.03
+    ax.set_ylim(y_lo_lim, y_hi_lim)
     if not invert_y:
         ax.invert_yaxis()
-    ax.axis("off")
 
-    col_x0 = 0.4
-    col_w = 1.65
-    col_x1 = col_x0 + col_w
-    text_x = 3.25
+    # Kolom SCALE (m) di sisi kiri
+    ax.plot([scale_x, scale_x], [y_min, y_max], color="black", lw=1.4, zorder=4)
+    ax.text(scale_x * 0.52, y_min - y_span * 0.018, "SCALE (m)", fontsize=7.6, fontweight="bold", ha="center", va="bottom")
 
-    # Urutkan dari atas ke bawah secara visual
+    major_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + tick_step * 0.5, tick_step)
+    minor_step = max(tick_step * 0.5, 0.25)
+    minor_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + minor_step * 0.5, minor_step)
+
+    for mt in minor_ticks:
+        if y_min - 1e-6 <= mt <= y_max + 1e-6:
+            ax.plot([scale_x - 0.14, scale_x], [mt, mt], color="black", lw=0.75, zorder=4)
+    for t in major_ticks:
+        if y_min - 1e-6 <= t <= y_max + 1e-6:
+            ax.plot([scale_x - 0.26, scale_x], [t, t], color="black", lw=1.05, zorder=4)
+            lbl = f"{int(t)}" if float(t).is_integer() else f"{t:.1f}"
+            ax.text(scale_x - 0.32, t, lbl, fontsize=7.6, ha="right", va="center", zorder=5)
+
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
     ordered = sorted(rows, key=lambda x: x[1], reverse=not invert_y)
 
-    # Hitung posisi label agar tidak saling tumpang tindih
     label_y_positions = []
     min_gap_data = y_span * (0.085 if show_thickness else 0.065)
     raw_targets = [0.5 * (b_m + t_m) for b_m, t_m, _ in ordered]
@@ -517,7 +540,6 @@ def render_compact_callout_log(
         use_custom_plus = hatch == "andesit_plus"
         mpl_hatch = "" if use_custom_plus else hatch
 
-        # Gap silang (X) bila ada jeda elevasi
         if show_cross_gaps and prev_top_edge is not None:
             gap = abs(b_m - prev_top_edge) if invert_y else abs(prev_top_edge - b_m)
             if gap > 0.02:
@@ -535,7 +557,7 @@ def render_compact_callout_log(
                 col_x1,
                 b_m,
                 t_m,
-                x_xlim_span=10.0,
+                x_xlim_span=7.4,
                 y_ylim_span=y_span * 1.06,
                 cols_target=3,
                 zorder=3,
@@ -544,8 +566,8 @@ def render_compact_callout_log(
         y_mid = 0.5 * (b_m + t_m)
         y_lbl = label_y_positions[idx]
 
-        # Leader line ke kanan
-        ax.plot([col_x1, text_x - 0.12], [y_mid, y_lbl], color=color, lw=1.0, zorder=4)
+        # Garis leader pendek menempel ke sisi kanan simbol
+        ax.plot([col_x1, text_x - 0.04], [y_mid, y_lbl], color=color, lw=1.0, zorder=4)
 
         st_code = str(r.get("Station", "") or "").strip() or f"ST-{idx + 1}"
         elev_txt = f"{t_m:.0f} mdpl" if float(t_m).is_integer() else f"{t_m:.2f} mdpl"
@@ -560,17 +582,17 @@ def render_compact_callout_log(
             text_x,
             y_lbl,
             "\n".join(lines),
-            fontsize=8.2,
+            fontsize=8.1,
             color=color,
             va="center",
             ha="left",
-            linespacing=1.25,
+            linespacing=1.22,
             zorder=5,
         )
 
         prev_top_edge = b_m if not invert_y else t_m
 
-    fig.tight_layout(pad=0.3)
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.96, bottom=0.03)
     return fig
 
 
@@ -1233,6 +1255,7 @@ with st.container(border=True):
             lith_style_map=active_lith_map,
             w_cm=w_cm,
             h_cm=h_cm,
+            tick_step=float(tick_step),
             invert_y=invert_axis,
             show_cross_gaps=show_cross_gaps,
             show_thickness=show_thickness,
