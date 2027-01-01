@@ -925,6 +925,23 @@ with tab_body:
         for _, r in df_for_editor.iterrows()
     ]
 
+    color_col_cfg = getattr(st.column_config, "ColorColumn", None)
+    warna_picker_cfg = (
+        color_col_cfg("Warna (HSV/HEX)", help="Klik untuk membuka color picker HEX")
+        if color_col_cfg is not None
+        else st.column_config.TextColumn("Warna (HEX)", help="Masukkan kode HEX #RRGGBB")
+    )
+
+    editor_col_config = {
+        "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(DEFAULT_LITH_STYLE.keys()), required=True),
+        "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys()), required=True),
+        "Grain_Num": st.column_config.NumberColumn("Grain_Num", min_value=0.0, max_value=20.0, step=0.1),
+        "Warna_Picker": warna_picker_cfg,
+        "Warna_Hex": st.column_config.TextColumn("Override HEX", help="Kosong = ikut preset litologi"),
+        "Hatch": st.column_config.SelectboxColumn("Hatch", options=HATCH_OPTIONS),
+        "Callout_Simbol": st.column_config.TextColumn("Simbol Struktur/Fosil", help="Bebas isi kode/simbol (A, B, F, S, dll.)"),
+    }
+
     edited_df = st.data_editor(
         df_for_editor,
         num_rows="dynamic",
@@ -945,15 +962,7 @@ with tab_body:
             "Age",
             "Unit",
         ],
-        column_config={
-            "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(DEFAULT_LITH_STYLE.keys()), required=True),
-            "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys()), required=True),
-            "Grain_Num": st.column_config.NumberColumn("Grain_Num", min_value=0.0, max_value=20.0, step=0.1),
-            "Warna_Picker": st.column_config.ColorColumn("Warna (HSV/HEX)", help="Klik untuk membuka color picker HEX"),
-            "Warna_Hex": st.column_config.TextColumn("Override HEX", help="Kosong = ikut preset litologi"),
-            "Hatch": st.column_config.SelectboxColumn("Hatch", options=HATCH_OPTIONS),
-            "Callout_Simbol": st.column_config.TextColumn("Simbol Struktur/Fosil", help="Bebas isi kode/simbol (A, B, F, S, dll.)"),
-        },
+        column_config=editor_col_config,
         key="log_layers_editor",
     )
 
@@ -968,6 +977,41 @@ with tab_body:
         merged_df = merged_df.drop(columns=["Warna_Picker"])
 
     st.session_state["log_layers_df"] = normalize_layers_df(merged_df)
+
+    # Color picker per baris (kompatibel di semua versi Streamlit Cloud)
+    df_row_col = st.session_state["log_layers_df"].copy()
+    if len(df_row_col) > 0:
+        row_labels = [
+            f"Baris {i + 1}: {r['Bottom_m']}–{r['Top_m']} m ({r['Litologi']})"
+            for i, r in df_row_col.iterrows()
+        ]
+        rc1, rc2, rc3 = st.columns([3, 1.5, 1.5])
+        with rc1:
+            sel_row_idx = st.selectbox(
+                "Pilih baris untuk ubah warna (HSV / HEX)",
+                options=list(range(len(row_labels))),
+                format_func=lambda i: row_labels[i],
+                key="log_row_color_idx",
+            )
+        cur_row = df_row_col.iloc[sel_row_idx]
+        cur_default_hex = _to_hex6(
+            lith_map_now.get(cur_row["Litologi"], DEFAULT_LITH_STYLE["Batupasir Sedang"])["color"]
+        )
+        cur_row_hex = _to_hex6(
+            cur_row["Warna_Hex"] if str(cur_row["Warna_Hex"]).strip() else cur_default_hex
+        )
+        with rc2:
+            picked_row_hex = st.color_picker(
+                "Picker Baris",
+                value=cur_row_hex,
+                key=f"log_row_cp_{sel_row_idx}",
+            )
+        with rc3:
+            st.write("")
+            if st.button("Terapkan ke Baris", key="log_apply_row_color"):
+                df_row_col.at[sel_row_idx, "Warna_Hex"] = picked_row_hex
+                st.session_state["log_layers_df"] = normalize_layers_df(df_row_col)
+                st.rerun()
 
 with tab_ftr:
     f1, f2, f3 = st.columns([2, 2, 1])
