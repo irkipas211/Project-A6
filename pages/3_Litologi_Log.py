@@ -477,6 +477,7 @@ def render_strat_body_into_bbox(
             ax_struct.text(0.45, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
 
         if callout_code:
+            # Garis putus-putus selalu ditarik sampai ke Grain
             ax_grain.plot([gw, 11.0], [y_mid, y_mid], color="black", lw=0.9, ls="--", zorder=4, clip_on=True)
             if show_in_grain:
                 txt_col = "white" if _luminance_is_dark(color) else "black"
