@@ -26,33 +26,22 @@ PAPER_SIZES_CM = {
     "A4": (21.0, 29.7),
 }
 
-GRAIN_SCALE_COLS = [
-    ("clay", 0.0, 1.0),
-    ("silt", 1.0, 2.0),
-    ("vf", 2.0, 3.0),
-    ("f", 3.0, 4.0),
-    ("m", 4.0, 5.0),
-    ("c", 5.0, 6.0),
-    ("vc", 6.0, 7.0),
-    ("gran", 7.0, 8.0),
-    ("pebb", 8.0, 9.0),
-    ("cobb", 9.0, 10.0),
-    ("boul", 10.0, 11.0),
+# Posisi grain dengan jeda antar kelompok MUD, SAND, dan GRAVEL (rentang 0..11)
+GRAIN_POSITIONS = [
+    ("clay", 1.0),
+    ("silt", 2.0),
+    ("vf", 3.3),
+    ("f", 4.0),
+    ("m", 4.7),
+    ("c", 5.4),
+    ("vc", 6.1),
+    ("gran", 7.5),
+    ("pebb", 8.4),
+    ("cobb", 9.3),
+    ("boul", 10.2),
 ]
 
-GRAIN_WIDTH_MAP = {
-    "clay": 1.0,
-    "silt": 2.0,
-    "vf": 3.0,
-    "f": 4.0,
-    "m": 5.0,
-    "c": 6.0,
-    "vc": 7.0,
-    "gran": 8.0,
-    "pebb": 9.0,
-    "cobb": 10.0,
-    "boul": 11.0,
-}
+GRAIN_WIDTH_MAP = {name: pos for name, pos in GRAIN_POSITIONS}
 
 LITH_STYLE = {
     "Batulempung": {"color": "#0f541b", "hatch": "", "grain": "silt"},
@@ -163,7 +152,6 @@ def get_paper_dims_cm(paper: str, orientation: str) -> tuple[float, float]:
 
 
 def calc_locked_log_heights_cm(total_m: float, ratio_n: int, track_hdr_cm: float) -> tuple[float, float]:
-    """Mengembalikan (plot_h_cm, body_h_cm) tanpa batas panjang maksimal."""
     plot_h_cm = max((max(total_m, 0.0) * 100.0) / max(ratio_n, 1), 0.5)
     body_h_cm = track_hdr_cm + plot_h_cm
     return plot_h_cm, body_h_cm
@@ -252,7 +240,6 @@ def draw_header_panel(ax_hdr, header_cfg: dict, paper: str, orientation: str, sc
     ax_hdr.set_xlim(0, 100)
     ax_hdr.set_ylim(0, 10)
     ax_hdr.axis("off")
-    # Menempel pas ke tepi luar tanpa celah/sekat
     ax_hdr.add_patch(Rectangle((0.0, 0.0), 100.0, 10.0, fill=True, facecolor="white", edgecolor="black", linewidth=1.6))
     ax_hdr.plot([0.0, 100.0], [6.4, 6.4], color="black", linewidth=1.2)
     ax_hdr.plot([72.0, 72.0], [0.0, 10.0], color="black", linewidth=1.1)
@@ -317,7 +304,7 @@ def render_strat_body_into_bbox(
         8,
         figure=fig,
         height_ratios=[track_hdr_cm, plot_h_cm],
-        width_ratios=[0.65, 1.35, 2.35, 0.95, 0.55, 4.35, 0.45, 0.55],
+        width_ratios=[0.95, 1.35, 2.55, 0.95, 0.55, 4.35, 0.45, 0.55],
         hspace=0.0,
         wspace=0.0,
         left=bbox.x0,
@@ -353,22 +340,22 @@ def render_strat_body_into_bbox(
     for sp in ax_notes_hdr.spines.values():
         sp.set_linewidth(1.1)
 
+    # Header Grain dengan jarak antar MUD, SAND, GRAVEL
     ax_grain_hdr = fig.add_subplot(sub_gs[0, 2])
-    ax_grain_hdr.set_xlim(0, 11)
-    ax_grain_hdr.set_ylim(0, 10)
+    ax_grain_hdr.set_xlim(0, 11.0)
+    ax_grain_hdr.set_ylim(0, 10.0)
     ax_grain_hdr.set_xticks([])
     ax_grain_hdr.set_yticks([])
     for sp in ax_grain_hdr.spines.values():
         sp.set_linewidth(1.1)
 
-    ax_grain_hdr.text(1.0, 5.8, "MUD", fontsize=8.0, ha="center", va="center")
-    ax_grain_hdr.text(4.5, 5.8, "SAND", fontsize=8.0, ha="center", va="center")
-    ax_grain_hdr.text(8.8, 5.8, "GRAVEL", fontsize=8.0, ha="center", va="center")
+    ax_grain_hdr.text(1.5, 6.8, "MUD", fontsize=8.2, ha="center", va="center")
+    ax_grain_hdr.text(4.7, 6.8, "SAND", fontsize=8.2, ha="center", va="center")
+    ax_grain_hdr.text(8.85, 6.8, "GRAVEL", fontsize=8.2, ha="center", va="center")
 
-    for label, x0, x1 in GRAIN_SCALE_COLS:
-        xm = 0.5 * (x0 + x1)
-        ax_grain_hdr.plot([xm, xm], [0.0, 0.75], color="black", lw=0.8)
-        ax_grain_hdr.text(xm, 0.95, label, fontsize=7.0, rotation=90, ha="center", va="bottom")
+    for label, x_pos in GRAIN_POSITIONS:
+        ax_grain_hdr.plot([x_pos, x_pos], [0.0, 1.3], color="black", lw=0.85)
+        ax_grain_hdr.text(x_pos, 1.6, label, fontsize=6.8, rotation=90, ha="center", va="bottom")
 
     ax_scale = fig.add_subplot(sub_gs[1, 0])
     ax_lith_bar = fig.add_subplot(sub_gs[1, 1])
@@ -394,10 +381,9 @@ def render_strat_body_into_bbox(
     ax_scale.set_xlim(0, 1)
     ax_scale.set_yticks(major_ticks)
     ax_scale.set_yticks(minor_ticks, minor=True)
-    ax_scale.set_yticklabels([f"{int(t)}" if float(t).is_integer() else f"{t:.1f}" for t in major_ticks], fontsize=8.0)
-    ax_scale.tick_params(axis="y", which="major", direction="in", length=9, width=1.0, pad=-24)
-    ax_scale.tick_params(axis="y", which="minor", direction="in", length=5, width=0.8)
-    # Garis tegas di ujung kiri Isi
+    ax_scale.set_yticklabels([f"{int(t)}" if float(t).is_integer() else f"{t:.1f}" for t in major_ticks], fontsize=7.6)
+    ax_scale.tick_params(axis="y", which="major", direction="in", length=8, width=1.0, pad=-34)
+    ax_scale.tick_params(axis="y", which="minor", direction="in", length=4.5, width=0.8)
     ax_scale.spines["left"].set_visible(True)
     ax_scale.spines["left"].set_linewidth(1.6)
     ax_scale.spines["left"].set_color("black")
@@ -408,7 +394,7 @@ def render_strat_body_into_bbox(
             0.5,
             y_bottom_anchor,
             f" {mdpl_bawah.strip()} mdpl",
-            fontsize=6.6,
+            fontsize=6.5,
             fontweight="bold",
             ha="center",
             va="bottom" if not invert_y else "top",
@@ -416,9 +402,9 @@ def render_strat_body_into_bbox(
             zorder=10,
         )
 
-    ax_grain.set_xlim(0, 11)
-    for _, x0, _ in GRAIN_SCALE_COLS:
-        ax_grain.axvline(x0, color="#c8c8c8", lw=0.45, ls="-", zorder=1)
+    ax_grain.set_xlim(0, 11.0)
+    for _, x_pos in GRAIN_POSITIONS:
+        ax_grain.axvline(x_pos, color="#cfcfcf", lw=0.45, ls="-", zorder=1)
 
     ax_lith_bar.set_xlim(0, 1)
     ax_lith_bar.set_yticks([])
@@ -451,11 +437,11 @@ def render_strat_body_into_bbox(
         color = str(r.get("Warna_Hex") or "").strip() or style["color"]
         hatch_raw = str(r.get("Hatch") or "").strip()
         hatch = style["hatch"] if hatch_raw == "" else ("" if hatch_raw.lower() == "none" else hatch_raw)
-        gw = GRAIN_WIDTH_MAP.get(str(r.get("Grain", style["grain"])).strip().lower(), 5.0)
+        gw = GRAIN_WIDTH_MAP.get(str(r.get("Grain", style["grain"])).strip().lower(), 4.7)
 
         ax_lith_bar.add_patch(Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=hatch, zorder=2))
         ax_grain.add_patch(Rectangle((0, b_m), gw, thick, facecolor=color, edgecolor="black", lw=0.9, hatch=hatch, zorder=2))
-        ax_grain.plot([0, 11], [t_m, t_m], color="black", lw=0.85, zorder=3)
+        ax_grain.plot([0, 11.0], [t_m, t_m], color="black", lw=0.85, zorder=3)
 
         y_mid = 0.5 * (b_m + t_m)
         struct_txt = str(r.get("Struktur", "") or "").strip()
@@ -509,7 +495,7 @@ with st.container(border=True):
         scale_mode = st.selectbox("Skala", options=["Skala Terkunci", "Otomatis Pas 1 Lembar"], key="log_scale_mode")
 
     fixed_ratio = 100
-    track_hdr_cm = 3.5
+    track_hdr_cm = 4.2
     if scale_mode == "Skala Terkunci":
         sc1, sc2, sc3 = st.columns([2, 2, 2])
         with sc1:
@@ -525,7 +511,7 @@ with st.container(border=True):
             else:
                 fixed_ratio = int(preset_choice.split(":")[1].strip())
         with sc3:
-            track_hdr_cm = float(st.number_input("Tinggi Header Kolom (cm)", min_value=2.0, max_value=8.0, value=3.5, step=0.5, key="log_track_hdr_cm"))
+            track_hdr_cm = float(st.number_input("Tinggi Header Kolom (cm)", min_value=2.0, max_value=8.0, value=4.2, step=0.5, key="log_track_hdr_cm"))
 
 # --- EDIT TERPISAH: HEADER | ISI | FOOTER ---
 tab_hdr, tab_body, tab_ftr = st.tabs(["📝 Header", "🧱 Isi (Lapisan)", "🧾 Footer"])
@@ -606,7 +592,7 @@ footer_payload = {
     "mdpl_bawah": ftr_mdpl_bawah,
 }
 
-# --- HITUNG RENTANG & SKALA PRESISI (TANPA BATAS PANJANG) ---
+# --- HITUNG RENTANG & SKALA PRESISI ---
 valid_df = normalize_layers_df(edited_df)
 if len(valid_df) > 0:
     b_series = pd.to_numeric(valid_df["Bottom_m"], errors="coerce").dropna()
@@ -648,7 +634,7 @@ st.info(
 
 notes_wrap = {"A0": 135, "A1": 115, "A2": 98, "A3": 82, "A4": 64}[paper_size]
 
-# --- BUILD FIGURE GABUNGAN (MENEMPEL PAS, TANPA SEKAT) ---
+# --- BUILD FIGURE GABUNGAN ---
 fig_merged = plt.figure(figsize=(w_cm * INCH_PER_CM, export_h_cm * INCH_PER_CM), facecolor="white")
 gs_m = GridSpec(
     3,
@@ -680,7 +666,7 @@ render_strat_body_into_bbox(
 ax_f = fig_merged.add_subplot(gs_m[2, 0])
 draw_footer_panel(ax_f, footer_payload)
 
-# --- BUILD FIGURE TERPISAH (MENEMPEL PAS, TANPA SEKAT) ---
+# --- BUILD FIGURE TERPISAH ---
 fig_hdr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, header_h_cm * INCH_PER_CM), facecolor="white")
 ax_hdr_only = fig_hdr_only.add_axes([0.0, 0.0, 1.0, 1.0])
 draw_header_panel(ax_hdr_only, header_payload, paper_size, orientation, scale_text, total_m)
