@@ -2,9 +2,11 @@ import io
 import textwrap
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
+from matplotlib.offsetbox import OffsetImage, AnnotationBbox
 from matplotlib.patches import FancyBboxPatch, Polygon, Rectangle
 import numpy as np
 import pandas as pd
+from PIL import Image
 import streamlit as st
 
 st.set_page_config(
@@ -68,7 +70,9 @@ GRAIN_STYLE_MODES = {
     "lith_only_white_grain": "Opsi 3: Warna & hatch di Lithology; Grain blok putih",
 }
 
-LITH_STYLE = {
+HATCH_OPTIONS = ["", "none", "..", "oo", "//", "\\\\", "xx", "--", "++", "..//"]
+
+DEFAULT_LITH_STYLE = {
     "Batulempung": {"color": "#0f541b", "hatch": "--", "grain": "silt"},
     "Batulanau": {"color": "#6b9e4b", "hatch": "..", "grain": "silt"},
     "Batupasir Halus": {"color": "#dcd64a", "hatch": "..", "grain": "f"},
@@ -126,15 +130,15 @@ COLUMN_ALIASES = {
 
 DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
     [
-        {"Bottom_m": 99.0, "Top_m": 100.0, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "S", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 100.0, "Top_m": 100.6, "Litologi": "Batulempung", "Grain": "silt", "Grain_Num": 1.5, "Warna_Hex": "#0f541b", "Hatch": "--", "Struktur": "", "Callout_Simbol": "F", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 100.6, "Top_m": 101.6, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "A", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 101.6, "Top_m": 102.8, "Litologi": "Batupasir Kasar", "Grain": "c", "Grain_Num": 6.0, "Warna_Hex": "#dcd64a", "Hatch": "oo", "Struktur": "", "Callout_Simbol": "B", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 102.8, "Top_m": 103.8, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 103.8, "Top_m": 104.5, "Litologi": "Batupasir Halus", "Grain": "f", "Grain_Num": 3.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 104.5, "Top_m": 105.4, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 5.0, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 105.4, "Top_m": 105.9, "Litologi": "Batupasir Halus", "Grain": "f", "Grain_Num": 3.0, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 105.9, "Top_m": 106.7, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 6.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 99.0, "Top_m": 100.0, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "S", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 100.0, "Top_m": 100.6, "Litologi": "Batulempung", "Grain": "silt", "Grain_Num": 1.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "F", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 100.6, "Top_m": 101.6, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "A", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 101.6, "Top_m": 102.8, "Litologi": "Batupasir Kasar", "Grain": "c", "Grain_Num": 6.0, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "B", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 102.8, "Top_m": 103.8, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 103.8, "Top_m": 104.5, "Litologi": "Batupasir Halus", "Grain": "f", "Grain_Num": 3.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 104.5, "Top_m": 105.4, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 5.0, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 105.4, "Top_m": 105.9, "Litologi": "Batupasir Halus", "Grain": "f", "Grain_Num": 3.0, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 105.9, "Top_m": 106.7, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 6.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
     ]
 )
 
@@ -246,8 +250,9 @@ def _draw_callout_badge(
     box_w: float = 0.55,
     facecolor: str = "white",
     text_color: str = "black",
+    custom_img: Image.Image | None = None,
 ):
-    if not symbol_code:
+    if not symbol_code and custom_img is None:
         return
     span = max(abs(y_max - y_min), 1e-6)
     box_h = min(span * 0.045, 1.35)
@@ -266,7 +271,14 @@ def _draw_callout_badge(
     ax.add_patch(badge)
 
     cx = x_box + box_w * 0.5
-    if symbol_code.upper() == "A":
+    if custom_img is not None:
+        img_box = OffsetImage(np.asarray(custom_img), zoom=0.14)
+        ab = AnnotationBbox(img_box, (cx, y_mid), frameon=False, zorder=9)
+        ax.add_artist(ab)
+        return
+
+    code_u = symbol_code.strip().upper()
+    if code_u == "A":
         tri = Polygon(
             [
                 (cx, y0 + box_h * 0.82),
@@ -282,7 +294,7 @@ def _draw_callout_badge(
         ax.add_patch(tri)
         ax.text(cx, y0 + box_h * 0.36, "A", fontsize=6.5, fontweight="bold", color=text_color, ha="center", va="center", zorder=9)
     else:
-        ax.text(cx, y_mid, symbol_code, fontsize=7.0, fontweight="bold", color=text_color, ha="center", va="center", zorder=8)
+        ax.text(cx, y_mid, symbol_code.strip(), fontsize=7.0, fontweight="bold", color=text_color, ha="center", va="center", zorder=8)
 
 
 def draw_header_panel(ax_hdr, header_cfg: dict, paper: str, orientation: str, scale_text: str, total_m: float):
@@ -337,6 +349,7 @@ def render_strat_body_into_bbox(
     fig,
     bbox,
     df: pd.DataFrame,
+    lith_style_map: dict,
     y_min: float,
     y_max: float,
     track_hdr_cm: float,
@@ -349,6 +362,7 @@ def render_strat_body_into_bbox(
     grain_scale_mode: str = "wentworth_cat",
     grain_max_num: float = 7.0,
     grain_major_step: float = 2.0,
+    custom_struct_img: Image.Image | None = None,
 ):
     plt.rcParams["hatch.linewidth"] = 0.7
 
@@ -502,7 +516,7 @@ def render_strat_body_into_bbox(
             continue
         thick = t_m - b_m
         lith_name = str(r.get("Litologi", "Batupasir Sedang"))
-        style = LITH_STYLE.get(lith_name, LITH_STYLE["Batupasir Sedang"])
+        style = lith_style_map.get(lith_name, DEFAULT_LITH_STYLE["Batupasir Sedang"])
 
         color = str(r.get("Warna_Hex") or "").strip() or style["color"]
         hatch_raw = str(r.get("Hatch") or "").strip()
@@ -518,13 +532,8 @@ def render_strat_body_into_bbox(
         else:
             gw = GRAIN_WIDTH_MAP.get(str(r.get("Grain", style["grain"])).strip().lower(), 4.7)
 
-        # Kolom LITHOLOGY selalu menampilkan warna & hatch litologi
         ax_lith_bar.add_patch(Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=hatch, zorder=2))
 
-        # Kolom GRAIN sesuai 3 opsi:
-        # - Opsi 1 (hatch_and_color): hatch/simbol & warna litologi penuh sampai Grain
-        # - Opsi 2 (hatch_only_white): hatch/simbol litologi sampai Grain tanpa warna (putih)
-        # - Opsi 3 (lith_only_white_grain): blok kosong putih saja (tanpa warna & tanpa hatch)
         if grain_style_mode == "hatch_and_color":
             grain_face = color
             grain_hatch = hatch
@@ -538,7 +547,6 @@ def render_strat_body_into_bbox(
         ax_grain.add_patch(Rectangle((0, b_m), gw, thick, facecolor=grain_face, edgecolor="black", lw=1.0, hatch=grain_hatch, zorder=2))
         ax_grain.plot([0, grain_x_max], [t_m, t_m], color="black", lw=0.85, zorder=3, clip_on=True)
 
-        # Garis penghubung vertikal antar-tingkat blok
         if prev_gw is not None and prev_y_edge is not None:
             if abs(prev_y_edge - b_m) <= 1e-6 and abs(prev_gw - gw) > 1e-6:
                 ax_grain.plot([prev_gw, gw], [b_m, b_m], color="black", lw=1.05, zorder=4)
@@ -549,7 +557,6 @@ def render_strat_body_into_bbox(
         struct_txt = str(r.get("Struktur", "") or "").strip()
         callout_code = str(r.get("Callout_Simbol", "") or "").strip()
 
-        # Simbol struktur/fosil selalu di tengah kolom STRUCTURES / FOSSILS
         if struct_txt and callout_code:
             ax_struct.text(0.32, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
             _draw_callout_badge(
@@ -562,6 +569,7 @@ def render_strat_body_into_bbox(
                 box_w=0.55,
                 facecolor="white",
                 text_color="black",
+                custom_img=custom_struct_img,
             )
         elif struct_txt:
             ax_struct.text(1.0, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
@@ -576,6 +584,7 @@ def render_strat_body_into_bbox(
                 box_w=0.55,
                 facecolor="white",
                 text_color="black",
+                custom_img=custom_struct_img,
             )
 
         notes_txt = str(r.get("Notes", "") or "").strip()
@@ -606,6 +615,9 @@ if "log_layers_df" not in st.session_state:
     st.session_state["log_layers_df"] = DEFAULT_COMPOSITE_ROWS.copy()
 else:
     st.session_state["log_layers_df"] = normalize_layers_df(st.session_state["log_layers_df"])
+
+if "log_lith_style_map" not in st.session_state:
+    st.session_state["log_lith_style_map"] = {k: dict(v) for k, v in DEFAULT_LITH_STYLE.items()}
 
 # --- PENGATURAN KERTAS & SKALA ---
 with st.container(border=True):
@@ -668,6 +680,40 @@ with st.container(border=True):
         with sc3:
             track_hdr_cm = float(st.number_input("Tinggi Header Kolom (cm)", min_value=2.0, max_value=8.0, value=4.2, step=0.5, key="log_track_hdr_cm"))
 
+# --- PANEL ATUR WARNA & HATCH LITOLOGI ---
+with st.expander("🎨 Atur Warna & Pola (Hatch) Litologi Bawaan", expanded=False):
+    lith_names = list(DEFAULT_LITH_STYLE.keys())
+    for row_start in range(0, len(lith_names), 4):
+        cols = st.columns(4)
+        for idx, lname in enumerate(lith_names[row_start:row_start + 4]):
+            cur = st.session_state["log_lith_style_map"][lname]
+            with cols[idx]:
+                st.markdown(f"**{lname}**")
+                picked_color = st.color_picker("Warna", value=cur["color"], key=f"cp_{lname}")
+                picked_hatch = st.selectbox(
+                    "Hatch",
+                    options=HATCH_OPTIONS,
+                    index=HATCH_OPTIONS.index(cur["hatch"]) if cur["hatch"] in HATCH_OPTIONS else 0,
+                    key=f"hs_{lname}",
+                )
+                st.session_state["log_lith_style_map"][lname]["color"] = picked_color
+                st.session_state["log_lith_style_map"][lname]["hatch"] = picked_hatch
+
+    a1, a2 = st.columns(2)
+    with a1:
+        if st.button("Timpa Warna & Hatch Semua Baris dengan Preset", key="apply_preset_all"):
+            df_tmp = st.session_state["log_layers_df"].copy()
+            for i, r in df_tmp.iterrows():
+                st_info = st.session_state["log_lith_style_map"].get(r["Litologi"], DEFAULT_LITH_STYLE["Batupasir Sedang"])
+                df_tmp.at[i, "Warna_Hex"] = st_info["color"]
+                df_tmp.at[i, "Hatch"] = st_info["hatch"]
+            st.session_state["log_layers_df"] = df_tmp
+            st.rerun()
+    with a2:
+        if st.button("Reset Preset Warna & Hatch", key="reset_preset_lith"):
+            st.session_state["log_lith_style_map"] = {k: dict(v) for k, v in DEFAULT_LITH_STYLE.items()}
+            st.rerun()
+
 # --- EDIT TERPISAH: HEADER | ISI | FOOTER ---
 tab_hdr, tab_body, tab_ftr = st.tabs(["📝 Header", "🧱 Isi (Lapisan)", "🧾 Footer"])
 
@@ -683,15 +729,21 @@ with tab_hdr:
         hdr_catatan = st.text_input("Catatan Header", value="Rekonstruksi urutan satuan lapangan", key="log_hdr_notes")
 
 with tab_body:
-    col_u, col_r = st.columns([4, 1])
+    col_u, col_img, col_r = st.columns([3, 2, 1])
     with col_u:
         up_csv = st.file_uploader("Unggah CSV lapisan (opsional)", type=["csv"], key="log_csv_up")
+    with col_img:
+        up_struct_img = st.file_uploader("Gambar simbol struktur/fosil (opsional)", type=["png", "jpg", "jpeg"], key="log_struct_img")
     with col_r:
         st.write("")
         if st.button("Reset Default", key="log_reset_df"):
             st.session_state["log_layers_df"] = DEFAULT_COMPOSITE_ROWS.copy()
             st.session_state.pop("log_csv_sig", None)
             st.rerun()
+
+    custom_struct_img = None
+    if up_struct_img is not None:
+        custom_struct_img = Image.open(up_struct_img).convert("RGBA")
 
     if up_csv is not None:
         upload_sig = (up_csv.name, up_csv.size)
@@ -708,10 +760,12 @@ with tab_body:
         num_rows="dynamic",
         use_container_width=True,
         column_config={
-            "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(LITH_STYLE.keys()), required=True),
+            "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(DEFAULT_LITH_STYLE.keys()), required=True),
             "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys()), required=True),
             "Grain_Num": st.column_config.NumberColumn("Grain_Num", min_value=0.0, max_value=20.0, step=0.1),
-            "Callout_Simbol": st.column_config.SelectboxColumn("Callout", options=["", "A", "B", "F", "S"]),
+            "Warna_Hex": st.column_config.TextColumn("Warna_Hex", help="Kosong = pakai preset litologi di atas"),
+            "Hatch": st.column_config.SelectboxColumn("Hatch", options=HATCH_OPTIONS),
+            "Callout_Simbol": st.column_config.TextColumn("Simbol Struktur/Fosil", help="Bebas isi kode/simbol (A, B, F, S, dll.)"),
         },
         key="log_layers_editor",
     )
@@ -789,6 +843,7 @@ st.info(
 )
 
 notes_wrap = {"A0": 135, "A1": 115, "A2": 98, "A3": 82, "A4": 64}[paper_size]
+active_lith_map = st.session_state["log_lith_style_map"]
 
 # --- BUILD FIGURE GABUNGAN ---
 fig_merged = plt.figure(figsize=(w_cm * INCH_PER_CM, export_h_cm * INCH_PER_CM), facecolor="white")
@@ -810,6 +865,7 @@ render_strat_body_into_bbox(
     fig_merged,
     gs_m[1, 0].get_position(fig_merged),
     df=valid_df,
+    lith_style_map=active_lith_map,
     y_min=y_min,
     y_max=y_max,
     track_hdr_cm=track_hdr_cm,
@@ -822,6 +878,7 @@ render_strat_body_into_bbox(
     grain_scale_mode=grain_scale_mode,
     grain_max_num=grain_max_num,
     grain_major_step=grain_major_step,
+    custom_struct_img=custom_struct_img,
 )
 ax_f = fig_merged.add_subplot(gs_m[2, 0])
 draw_footer_panel(ax_f, footer_payload)
@@ -839,6 +896,7 @@ render_strat_body_into_bbox(
     fig_body_only,
     body_bbox,
     df=valid_df,
+    lith_style_map=active_lith_map,
     y_min=y_min,
     y_max=y_max,
     track_hdr_cm=track_hdr_cm,
@@ -851,6 +909,7 @@ render_strat_body_into_bbox(
     grain_scale_mode=grain_scale_mode,
     grain_max_num=grain_max_num,
     grain_major_step=grain_major_step,
+    custom_struct_img=custom_struct_img,
 )
 
 fig_ftr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, footer_h_cm * INCH_PER_CM), facecolor="white")
