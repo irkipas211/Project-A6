@@ -191,49 +191,63 @@ def group_contiguous_spans(df: pd.DataFrame, col: str) -> list[tuple[float, floa
     return spans
 
 
-def _draw_callout_badge(ax, x_box: float, y_mid: float, symbol_code: str, y_min: float, y_max: float):
+def _draw_callout_badge(
+    ax,
+    x_box: float,
+    y_mid: float,
+    symbol_code: str,
+    y_min: float,
+    y_max: float,
+    box_w: float = 0.55,
+    facecolor: str = "white",
+    text_color: str = "black",
+    draw_arrow: bool = True,
+):
     if not symbol_code:
         return
     span = max(abs(y_max - y_min), 1e-6)
     box_h = min(span * 0.045, 1.35)
     y0 = y_mid - box_h * 0.5
 
-    ax.annotate(
-        "",
-        xy=(x_box - 0.04, y_mid),
-        xytext=(0.12, y_mid),
-        arrowprops=dict(arrowstyle="-|>", linestyle="--", color="black", lw=1.1, mutation_scale=11),
-        zorder=6,
-    )
+    if draw_arrow:
+        ax.annotate(
+            "",
+            xy=(x_box - 0.04, y_mid),
+            xytext=(0.06, y_mid),
+            arrowprops=dict(arrowstyle="-|>", linestyle="--", color="black", lw=1.0, mutation_scale=10),
+            zorder=6,
+        )
+
     badge = FancyBboxPatch(
         (x_box, y0),
-        0.55,
+        box_w,
         box_h,
         boxstyle="round,pad=0.02,rounding_size=0.05",
-        facecolor="white",
+        facecolor=facecolor,
         edgecolor="black",
         linewidth=1.1,
         zorder=7,
     )
     ax.add_patch(badge)
 
+    cx = x_box + box_w * 0.5
     if symbol_code.upper() == "A":
         tri = Polygon(
             [
-                (x_box + 0.275, y0 + box_h * 0.82),
-                (x_box + 0.11, y0 + box_h * 0.20),
-                (x_box + 0.44, y0 + box_h * 0.20),
+                (cx, y0 + box_h * 0.82),
+                (x_box + box_w * 0.20, y0 + box_h * 0.20),
+                (x_box + box_w * 0.80, y0 + box_h * 0.20),
             ],
             closed=True,
-            facecolor="white",
+            facecolor=facecolor,
             edgecolor="black",
             linewidth=1.1,
             zorder=8,
         )
         ax.add_patch(tri)
-        ax.text(x_box + 0.275, y0 + box_h * 0.36, "A", fontsize=6.5, fontweight="bold", ha="center", va="center", zorder=9)
+        ax.text(cx, y0 + box_h * 0.36, "A", fontsize=6.5, fontweight="bold", color=text_color, ha="center", va="center", zorder=9)
     else:
-        ax.text(x_box + 0.275, y_mid, symbol_code, fontsize=7.0, fontweight="bold", ha="center", va="center", zorder=8)
+        ax.text(cx, y_mid, symbol_code, fontsize=7.0, fontweight="bold", color=text_color, ha="center", va="center", zorder=8)
 
 
 def draw_header_panel(ax_hdr, header_cfg: dict, paper: str, orientation: str, scale_text: str, total_m: float):
@@ -284,6 +298,14 @@ def draw_footer_panel(ax_ftr, footer_cfg: dict):
     ax_ftr.text(2.0, 2.7, footer_cfg["kredit_footer"], fontsize=8.0, color="#444444", va="center")
 
 
+def _luminance_is_dark(hex_color: str) -> bool:
+    c = hex_color.lstrip("#")
+    if len(c) != 6:
+        return False
+    r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 125
+
+
 def render_strat_body_into_bbox(
     fig,
     bbox,
@@ -296,6 +318,7 @@ def render_strat_body_into_bbox(
     invert_y: bool = False,
     notes_wrap_width: int = 88,
     mdpl_bawah: str = "",
+    callout_mode: str = "Simbol di kolom simbol (garis tetap ke Grain)",
 ):
     plt.rcParams["hatch.linewidth"] = 0.45
 
@@ -340,7 +363,6 @@ def render_strat_body_into_bbox(
     for sp in ax_notes_hdr.spines.values():
         sp.set_linewidth(1.1)
 
-    # Header Grain dengan jarak antar MUD, SAND, GRAVEL
     ax_grain_hdr = fig.add_subplot(sub_gs[0, 2])
     ax_grain_hdr.set_xlim(0, 11.0)
     ax_grain_hdr.set_ylim(0, 10.0)
@@ -403,9 +425,6 @@ def render_strat_body_into_bbox(
         )
 
     ax_grain.set_xlim(0, 11.0)
-    for _, x_pos in GRAIN_POSITIONS:
-        ax_grain.axvline(x_pos, color="#cfcfcf", lw=0.45, ls="-", zorder=1)
-
     ax_lith_bar.set_xlim(0, 1)
     ax_lith_bar.set_yticks([])
     ax_struct.set_xlim(0, 2.0)
@@ -424,6 +443,8 @@ def render_strat_body_into_bbox(
         ax_station.plot([0, 1], [y0, y0], color="black", lw=0.9, ls=":")
         ax_station.plot([0, 1], [y1, y1], color="black", lw=0.9, ls=":")
         ax_station.text(0.5, 0.5 * (y0 + y1), st_code, fontsize=7.0, rotation=90, ha="center", va="center")
+
+    symbol_and_color_to_grain = callout_mode == "Simbol & warna ke Grain (garis tetap ke Grain)"
 
     for _, r in df.iterrows():
         b_m = float(r.get("Bottom_m", 0.0) or 0.0)
@@ -446,9 +467,42 @@ def render_strat_body_into_bbox(
         y_mid = 0.5 * (b_m + t_m)
         struct_txt = str(r.get("Struktur", "") or "").strip()
         callout_code = str(r.get("Callout_Simbol", "") or "").strip()
+
+        # Garis putus-putus selalu ditarik sampai ke tepi blok Grain
+        if callout_code or struct_txt:
+            ax_grain.plot([gw, 11.0], [y_mid, y_mid], color="black", lw=1.0, ls="--", zorder=5, clip_on=False)
+
         if struct_txt:
             ax_struct.text(0.45, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
-        _draw_callout_badge(ax_struct, x_box=1.25, y_mid=y_mid, symbol_code=callout_code, y_min=y_min, y_max=y_max)
+
+        if symbol_and_color_to_grain and callout_code:
+            txt_col = "white" if _luminance_is_dark(color) else "black"
+            grain_badge_x = min(max(gw - 1.35, 0.25), 9.6)
+            _draw_callout_badge(
+                ax_grain,
+                x_box=grain_badge_x,
+                y_mid=y_mid,
+                symbol_code=callout_code,
+                y_min=y_min,
+                y_max=y_max,
+                box_w=1.15,
+                facecolor=color,
+                text_color=txt_col,
+                draw_arrow=False,
+            )
+        else:
+            _draw_callout_badge(
+                ax_struct,
+                x_box=1.25,
+                y_mid=y_mid,
+                symbol_code=callout_code,
+                y_min=y_min,
+                y_max=y_max,
+                box_w=0.55,
+                facecolor="white",
+                text_color="black",
+                draw_arrow=True,
+            )
 
         notes_txt = str(r.get("Notes", "") or "").strip()
         ax_notes.add_patch(Rectangle((0, b_m), 10.0, thick, fill=False, edgecolor="#999999", lw=0.6))
@@ -493,6 +547,16 @@ with st.container(border=True):
         tick_step = st.number_input("Interval Skala (m)", min_value=0.5, max_value=25.0, value=1.0, step=0.5, key="log_tick")
     with c5:
         scale_mode = st.selectbox("Skala", options=["Skala Terkunci", "Otomatis Pas 1 Lembar"], key="log_scale_mode")
+
+    callout_mode = st.radio(
+        "Opsi Simbol & Warna Callout",
+        options=[
+            "Simbol di kolom simbol (garis tetap ke Grain)",
+            "Simbol & warna ke Grain (garis tetap ke Grain)",
+        ],
+        horizontal=True,
+        key="log_callout_mode",
+    )
 
     fixed_ratio = 100
     track_hdr_cm = 4.2
@@ -662,6 +726,7 @@ render_strat_body_into_bbox(
     invert_y=invert_axis,
     notes_wrap_width=notes_wrap,
     mdpl_bawah=ftr_mdpl_bawah,
+    callout_mode=callout_mode,
 )
 ax_f = fig_merged.add_subplot(gs_m[2, 0])
 draw_footer_panel(ax_f, footer_payload)
@@ -687,6 +752,7 @@ render_strat_body_into_bbox(
     invert_y=invert_axis,
     notes_wrap_width=notes_wrap,
     mdpl_bawah=ftr_mdpl_bawah,
+    callout_mode=callout_mode,
 )
 
 fig_ftr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, footer_h_cm * INCH_PER_CM), facecolor="white")
