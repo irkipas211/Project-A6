@@ -318,7 +318,7 @@ def render_strat_body_into_bbox(
     invert_y: bool = False,
     notes_wrap_width: int = 88,
     mdpl_bawah: str = "",
-    callout_mode: str = "Simbol di kolom simbol (garis tetap ke Grain)",
+    callout_mode: str = "Hanya di kolom simbol (garis tetap ke Grain)",
 ):
     plt.rcParams["hatch.linewidth"] = 0.45
 
@@ -444,7 +444,7 @@ def render_strat_body_into_bbox(
         ax_station.plot([0, 1], [y1, y1], color="black", lw=0.9, ls=":")
         ax_station.text(0.5, 0.5 * (y0 + y1), st_code, fontsize=7.0, rotation=90, ha="center", va="center")
 
-    symbol_and_color_to_grain = callout_mode == "Simbol & warna ke Grain (garis tetap ke Grain)"
+    show_in_grain = callout_mode == "Simbol & warna sampai Grain"
 
     for _, r in df.iterrows():
         b_m = float(r.get("Bottom_m", 0.0) or 0.0)
@@ -472,8 +472,9 @@ def render_strat_body_into_bbox(
             ax_struct.text(0.45, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
 
         if callout_code:
-            if symbol_and_color_to_grain:
-                ax_grain.plot([gw, 11.0], [y_mid, y_mid], color="black", lw=1.0, ls="--", zorder=5, clip_on=True)
+            ax_grain.plot([gw, 11.0], [y_mid, y_mid], color="black", lw=0.9, ls="--", zorder=4, clip_on=True)
+
+            if show_in_grain:
                 txt_col = "white" if _luminance_is_dark(color) else "black"
                 grain_badge_x = min(max(gw - 1.35, 0.25), 9.6)
                 _draw_callout_badge(
@@ -489,7 +490,6 @@ def render_strat_body_into_bbox(
                     draw_arrow=False,
                 )
             else:
-                ax_struct.plot([-2.0, 1.25], [y_mid, y_mid], color="black", lw=0.95, ls="--", zorder=5, clip_on=True)
                 _draw_callout_badge(
                     ax_struct,
                     x_box=1.25,
@@ -550,8 +550,8 @@ with st.container(border=True):
     callout_mode = st.radio(
         "Opsi Simbol & Warna Callout",
         options=[
-            "Simbol di kolom simbol (garis tetap ke Grain)",
-            "Simbol & warna ke Grain (garis tetap ke Grain)",
+            "Hanya di kolom simbol (garis tetap ke Grain)",
+            "Simbol & warna sampai Grain",
         ],
         horizontal=True,
         key="log_callout_mode",
