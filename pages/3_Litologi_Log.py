@@ -1,4 +1,5 @@
 import io
+import re
 import textwrap
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
@@ -143,6 +144,18 @@ DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
     ]
 )
 
+_HEX6_RE = re.compile(r"^#?[0-9A-Fa-f]{6}$")
+
+
+def _to_hex6(val: object, fallback: str = "#dcd64a") -> str:
+    s = str(val or "").strip()
+    if _HEX6_RE.match(s):
+        return (s if s.startswith("#") else f"#{s}").upper()
+    fb = str(fallback or "#dcd64a").strip()
+    if _HEX6_RE.match(fb):
+        return (fb if fb.startswith("#") else f"#{fb}").upper()
+    return "#DCD64A"
+
 
 def normalize_layers_df(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
@@ -275,24 +288,20 @@ def _draw_plus_grid_overlay(
     if width <= 0 or height <= 0:
         return
 
-    y_lo, y_hi = min(y_bot, y_top), max(y_bot, y_top)
+    y_lo = min(y_bot, y_top)
     data_per_in_x, data_per_in_y = _get_ax_data_per_inch(ax, x_xlim_span, y_ylim_span)
 
     height_in = height / max(data_per_in_y, 1e-6)
-    width_in = width / max(data_per_in_x, 1e-6)
 
-    # Pertahankan 2 / 3 / 4 baris sesuai ketebalan lapisan
     n_rows = _choose_plus_row_count(height_in)
     dy = height / n_rows
     cell_h_in = dy / max(data_per_in_y, 1e-6)
 
-    # Kolom: 1..cols_target sesuai lebar blok, grid sejajar (tanpa offset selang-seling)
     frac_w = width / max(x_xlim_span, 1e-6)
     n_cols = max(1, min(cols_target, int(np.ceil(frac_w * cols_target))))
     dx = width / n_cols
     cell_w_in = dx / max(data_per_in_x, 1e-6)
 
-    # Ukuran plus menyesuaikan ketebalan (makin tipis makin kecil) namun tetap simetris & renggang
     cell_min_in = min(cell_h_in, cell_w_in)
     arm_in = np.clip(cell_min_in * 0.56, 0.018, 0.14)
     thick_in = arm_in * 0.36
@@ -834,7 +843,7 @@ with st.expander("🎨 Atur Warna & Pola (Hatch) Litologi Bawaan", expanded=Fals
             cur = st.session_state["log_lith_style_map"][lname]
             with cols[idx]:
                 st.markdown(f"**{lname}**")
-                picked_color = st.color_picker("Warna", value=cur["color"], key=f"cp_{lname}")
+                picked_color = st.color_picker("Warna (HSV / HEX)", value=_to_hex6(cur["color"]), key=f"cp_{lname}")
                 picked_hatch = st.selectbox(
                     "Hatch",
                     options=HATCH_OPTIONS,
@@ -874,11 +883,18 @@ with tab_hdr:
         hdr_catatan = st.text_input("Catatan Header", value="Rekonstruksi urutan satuan lapangan", key="log_hdr_notes")
 
 with tab_body:
-    col_u, col_img, col_r = st.columns([3, 2, 1])
+    col_u, col_img, col_clr, col_r = st.columns([3, 2, 1.5, 1])
     with col_u:
         up_csv = st.file_uploader("Unggah CSV lapisan (opsional)", type=["csv"], key="log_csv_up")
     with col_img:
         up_struct_img = st.file_uploader("Gambar simbol struktur/fosil (opsional)", type=["png", "jpg", "jpeg"], key="log_struct_img")
+    with col_clr:
+        st.write("")
+        if st.button("Kosongkan Warna Baris", key="log_clear_row_colors"):
+            df_clr = st.session_state["log_layers_df"].copy()
+            df_clr["Warna_Hex"] = ""
+            st.session_state["log_layers_df"] = df_clr
+            st.rerun()
     with col_r:
         st.write("")
         if st.button("Reset Default", key="log_reset_df"):
@@ -900,21 +916,58 @@ with tab_body:
             except Exception as exc:
                 st.error(f"Gagal membaca CSV: {exc}")
 
+    df_for_editor = st.session_state["log_layers_df"].copy()
+    lith_map_now = st.session_state["log_lith_style_map"]
+    df_for_editor["Warna_Picker"] = [
+        _to_hex6(
+            r["Warna_Hex"] if str(r["Warna_Hex"]).strip() else lith_map_now.get(r["Litologi"], DEFAULT_LITH_STYLE["Batupasir Sedang"])["color"]
+        )
+        for _, r in df_for_editor.iterrows()
+    ]
+
     edited_df = st.data_editor(
-        st.session_state["log_layers_df"],
+        df_for_editor,
         num_rows="dynamic",
         use_container_width=True,
+        column_order=[
+            "Bottom_m",
+            "Top_m",
+            "Litologi",
+            "Grain",
+            "Grain_Num",
+            "Warna_Picker",
+            "Warna_Hex",
+            "Hatch",
+            "Struktur",
+            "Callout_Simbol",
+            "Station",
+            "Notes",
+            "Age",
+            "Unit",
+        ],
         column_config={
             "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(DEFAULT_LITH_STYLE.keys()), required=True),
             "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys()), required=True),
             "Grain_Num": st.column_config.NumberColumn("Grain_Num", min_value=0.0, max_value=20.0, step=0.1),
-            "Warna_Hex": st.column_config.TextColumn("Warna_Hex", help="Kosong = pakai preset litologi di atas"),
+            "Warna_Picker": st.column_config.ColorColumn("Warna (HSV/HEX)", help="Klik untuk membuka color picker HEX"),
+            "Warna_Hex": st.column_config.TextColumn("Override HEX", help="Kosong = ikut preset litologi"),
             "Hatch": st.column_config.SelectboxColumn("Hatch", options=HATCH_OPTIONS),
             "Callout_Simbol": st.column_config.TextColumn("Simbol Struktur/Fosil", help="Bebas isi kode/simbol (A, B, F, S, dll.)"),
         },
         key="log_layers_editor",
     )
-    st.session_state["log_layers_df"] = normalize_layers_df(edited_df)
+
+    merged_df = edited_df.copy()
+    if "Warna_Picker" in merged_df.columns:
+        for idx, r in merged_df.iterrows():
+            lith_default = _to_hex6(lith_map_now.get(r.get("Litologi", ""), DEFAULT_LITH_STYLE["Batupasir Sedang"])["color"])
+            picker_hex = _to_hex6(r.get("Warna_Picker", ""), fallback=lith_default)
+            manual_hex = str(r.get("Warna_Hex", "") or "").strip()
+            if picker_hex != lith_default and (manual_hex == "" or _to_hex6(manual_hex, fallback="") != picker_hex):
+                merged_df.at[idx, "Warna_Hex"] = picker_hex
+        merged_df = merged_df.drop(columns=["Warna_Picker"])
+
+    st.session_state["log_layers_df"] = normalize_layers_df(merged_df)
 
 with tab_ftr:
     f1, f2, f3 = st.columns([2, 2, 1])
@@ -948,7 +1001,7 @@ footer_payload = {
 }
 
 # --- HITUNG RENTANG & SKALA PRESISI ---
-valid_df = normalize_layers_df(edited_df)
+valid_df = st.session_state["log_layers_df"]
 if len(valid_df) > 0:
     b_series = pd.to_numeric(valid_df["Bottom_m"], errors="coerce").dropna()
     t_series = pd.to_numeric(valid_df["Top_m"], errors="coerce").dropna()
