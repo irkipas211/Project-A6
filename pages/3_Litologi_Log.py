@@ -250,6 +250,14 @@ def _get_ax_data_per_inch(ax, x_span: float, y_span: float) -> tuple[float, floa
     return x_span / ax_w_in, y_span / ax_h_in
 
 
+def _choose_plus_row_count(height_in: float) -> int:
+    if height_in < 0.24:
+        return 2
+    if height_in < 0.48:
+        return 3
+    return 4
+
+
 def _draw_plus_grid_overlay(
     ax,
     x0: float,
@@ -258,6 +266,7 @@ def _draw_plus_grid_overlay(
     y_top: float,
     x_xlim_span: float,
     y_ylim_span: float,
+    cols_target: int = 4,
     edge_color: str = "#111111",
     zorder: float = 2.5,
 ):
@@ -269,44 +278,32 @@ def _draw_plus_grid_overlay(
     y_lo, y_hi = min(y_bot, y_top), max(y_bot, y_top)
     data_per_in_x, data_per_in_y = _get_ax_data_per_inch(ax, x_xlim_span, y_ylim_span)
 
-    # Ukuran fisik tanda plus (dalam inci) agar selalu proporsional & renggang
-    base_size_in = 0.13
-    spacing_in = 0.25
-
-    # Jika lapisan sangat tipis, kecilkan plus proporsional agar tetap simetris (tidak gepeng)
     height_in = height / max(data_per_in_y, 1e-6)
-    if height_in < 0.045:
-        return
-    if height_in < spacing_in * 0.9:
-        scale = max(height_in / (spacing_in * 0.9), 0.45)
-        size_in = base_size_in * scale
-        step_y_in = max(height_in * 0.85, size_in * 1.15)
-        rows = [y_lo + 0.5 * height]
-    else:
-        size_in = base_size_in
-        step_y_in = spacing_in
-        step_y = step_y_in * data_per_in_y
-        n_rows = max(int(np.floor(height / step_y)), 1)
-        total_grid_y = (n_rows - 1) * step_y
-        y_start = y_lo + 0.5 * (height - total_grid_y)
-        rows = [y_start + i * step_y for i in range(n_rows)]
-
-    step_x_in = spacing_in
-    step_x = step_x_in * data_per_in_x
     width_in = width / max(data_per_in_x, 1e-6)
-    if width_in < size_in * 0.7:
-        cols = [x0 + 0.5 * width]
-        size_in = min(size_in, width_in * 0.85)
-    else:
-        n_cols = max(int(np.floor(width / step_x)), 1)
-        total_grid_x = (n_cols - 1) * step_x
-        x_start = x0 + 0.5 * (width - total_grid_x)
-        cols = [x_start + i * step_x for i in range(n_cols)]
 
-    arm_x = size_in * data_per_in_x
-    arm_y = size_in * data_per_in_y
-    thick_x = arm_x * 0.34
-    thick_y = arm_y * 0.34
+    # Pertahankan 2 / 3 / 4 baris sesuai ketebalan lapisan
+    n_rows = _choose_plus_row_count(height_in)
+    dy = height / n_rows
+    cell_h_in = dy / max(data_per_in_y, 1e-6)
+
+    # Kolom: 1..cols_target sesuai lebar blok, grid sejajar (tanpa offset selang-seling)
+    frac_w = width / max(x_xlim_span, 1e-6)
+    n_cols = max(1, min(cols_target, int(np.ceil(frac_w * cols_target))))
+    dx = width / n_cols
+    cell_w_in = dx / max(data_per_in_x, 1e-6)
+
+    # Ukuran plus menyesuaikan ketebalan (makin tipis makin kecil) namun tetap simetris & renggang
+    cell_min_in = min(cell_h_in, cell_w_in)
+    arm_in = np.clip(cell_min_in * 0.56, 0.018, 0.14)
+    thick_in = arm_in * 0.36
+
+    arm_x = arm_in * data_per_in_x
+    arm_y = arm_in * data_per_in_y
+    thick_x = thick_in * data_per_in_x
+    thick_y = thick_in * data_per_in_y
+
+    rows = [y_lo + (i + 0.5) * dy for i in range(n_rows)]
+    cols = [x0 + (j + 0.5) * dx for j in range(n_cols)]
 
     verts = []
     codes = []
@@ -660,6 +657,7 @@ def render_strat_body_into_bbox(
                 t_m,
                 x_xlim_span=1.0,
                 y_ylim_span=y_ylim_span,
+                cols_target=3,
                 zorder=2.5,
             )
 
@@ -688,6 +686,7 @@ def render_strat_body_into_bbox(
                 t_m,
                 x_xlim_span=grain_x_max,
                 y_ylim_span=y_ylim_span,
+                cols_target=4,
                 zorder=2.5,
             )
 
