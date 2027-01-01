@@ -473,6 +473,20 @@ def draw_footer_panel(ax_ftr, footer_cfg: dict):
     ax_ftr.text(2.0, 2.7, footer_cfg["kredit_footer"], fontsize=8.0, color="#444444", va="center")
 
 
+def _build_compact_lines(r: pd.Series, idx: int, b_m: float, t_m: float, show_thickness: bool) -> list[str]:
+    thick = t_m - b_m
+    lith_name = str(r.get("Litologi", "Batupasir Sedang")).strip()
+    st_code = str(r.get("Station", "") or "").strip() or f"ST-{idx + 1}"
+    elev_txt = f"{t_m:.0f} mdpl" if float(t_m).is_integer() else f"{t_m:.2f} mdpl"
+    lines = [f"{st_code} ({elev_txt})", f"Litologi {lith_name}"]
+    if show_thickness:
+        lines.append(f"ketebalan ± {thick:.2f} m")
+    notes_txt = str(r.get("Notes", "") or "").strip()
+    if notes_txt:
+        lines.extend(textwrap.wrap(notes_txt, width=42))
+    return lines
+
+
 def render_compact_callout_log(
     df: pd.DataFrame,
     lith_style_map: dict,
@@ -505,48 +519,69 @@ def render_compact_callout_log(
 
     ordered = sorted(rows, key=lambda x: x[0], reverse=invert_y)
 
-    raw_targets = [0.5 * (b_m + t_m) for b_m, t_m, _ in ordered]
-    min_gap = max(y_span / max(len(ordered) * 1.35, 6.0), 0.35)
+    fontsize = 8.0
+    linespacing = 1.22
+    fig_h_in = max(min(h_cm * INCH_PER_CM, 22.0), max(len(ordered) * 1.15, 8.5))
+    fig_w_in = max(min(w_cm * INCH_PER_CM, 12.0), 8.6)
+    ax_h_in = fig_h_in * 0.93
 
-    label_y = list(raw_targets)
+    # Perkiraan tinggi tiap blok deskripsi dalam satuan data (meter)
+    line_h_data = (fontsize * linespacing / 72.0) * (y_span / max(ax_h_in, 1.0)) * 1.15
+    block_heights = []
+    built_lines = []
+    for idx, (b_m, t_m, r) in enumerate(ordered):
+        lines = _build_compact_lines(r, idx, b_m, t_m, show_thickness)
+        built_lines.append(lines)
+        block_heights.append(max(len(lines) * line_h_data, line_h_data * 2.2))
+
+    raw_centers = [0.5 * (b_m + t_m) for b_m, t_m, _ in ordered]
+    pad_data = line_h_data * 0.35
+
+    label_y = list(raw_centers)
+    # Forward pass: cegah tumpang tindih batas atas-bawah antar blok deskripsi
     for i in range(1, len(label_y)):
+        req_gap = 0.5 * (block_heights[i - 1] + block_heights[i]) + pad_data
         if not invert_y:
-            label_y[i] = max(label_y[i], label_y[i - 1] + min_gap)
+            label_y[i] = max(label_y[i], label_y[i - 1] + req_gap)
         else:
-            label_y[i] = min(label_y[i], label_y[i - 1] - min_gap)
+            label_y[i] = min(label_y[i], label_y[i - 1] - req_gap)
 
+    # Backward pass: tarik balik bila blok terakhir melewati batas kolom
     if not invert_y:
-        max_allowed = y_max + min_gap * 0.4
-        if label_y[-1] > max_allowed:
-            label_y[-1] = max_allowed
+        max_end = y_max + 0.5 * block_heights[-1]
+        if label_y[-1] + 0.5 * block_heights[-1] > max_end:
+            label_y[-1] = max_end - 0.5 * block_heights[-1]
             for i in range(len(label_y) - 2, -1, -1):
-                label_y[i] = min(label_y[i], label_y[i + 1] - min_gap)
+                req_gap = 0.5 * (block_heights[i] + block_heights[i + 1]) + pad_data
+                label_y[i] = min(label_y[i], label_y[i + 1] - req_gap)
     else:
-        min_allowed = y_min - min_gap * 0.4
-        if label_y[-1] < min_allowed:
-            label_y[-1] = min_allowed
+        min_end = y_min - 0.5 * block_heights[-1]
+        if label_y[-1] - 0.5 * block_heights[-1] < min_end:
+            label_y[-1] = min_end + 0.5 * block_heights[-1]
             for i in range(len(label_y) - 2, -1, -1):
-                label_y[i] = max(label_y[i], label_y[i + 1] + min_gap)
+                req_gap = 0.5 * (block_heights[i] + block_heights[i + 1]) + pad_data
+                label_y[i] = max(label_y[i], label_y[i + 1] + req_gap)
 
-    y_lo_lim = min(y_min, min(label_y)) - y_span * 0.05
-    y_hi_lim = max(y_max, max(label_y)) + y_span * 0.05
+    desc_tops = [cy - 0.5 * h for cy, h in zip(label_y, block_heights)]
+    desc_bots = [cy + 0.5 * h for cy, h in zip(label_y, block_heights)]
 
-    fig_h_in = max(min(h_cm * INCH_PER_CM, 18.0), max(len(ordered) * 1.05, 8.0))
-    fig_w_in = max(min(w_cm * INCH_PER_CM, 11.5), 8.2)
+    y_lo_lim = min(y_min, min(desc_tops)) - y_span * 0.04
+    y_hi_lim = max(y_max, max(desc_bots)) + y_span * 0.04
 
     fig, ax = plt.subplots(figsize=(fig_w_in, fig_h_in), facecolor="white")
     scale_x = 1.15
     col_x0 = 1.45
     col_w = 1.35
     col_x1 = col_x0 + col_w
-    elbow_x = col_x1 + 0.32
-    text_x = col_x1 + 0.65
+    elbow_x = col_x1 + 0.42
+    text_x = col_x1 + 0.72
 
-    ax.set_xlim(0.0, 9.8)
+    ax.set_xlim(0.0, 10.2)
     ax.set_ylim(y_lo_lim, y_hi_lim)
     if not invert_y:
         ax.invert_yaxis()
 
+    # Kolom SCALE (m)
     ax.plot([scale_x, scale_x], [y_min, y_max], color="black", lw=1.4, zorder=4)
     ax.text(scale_x * 0.52, y_min - y_span * 0.02, "SCALE (m)", fontsize=7.8, fontweight="bold", ha="center", va="bottom")
 
@@ -598,42 +633,30 @@ def render_compact_callout_log(
                 col_x1,
                 b_m,
                 t_m,
-                x_xlim_span=9.8,
+                x_xlim_span=10.2,
                 y_ylim_span=max(abs(y_hi_lim - y_lo_lim), 1e-6),
                 cols_target=3,
                 zorder=3,
             )
 
-        y_mid = 0.5 * (b_m + t_m)
-        y_lbl = label_y[idx]
-
-        ax.plot(
-            [col_x1, elbow_x, elbow_x, text_x - 0.06],
-            [y_mid, y_mid, y_lbl, y_lbl],
-            color=ink_color,
-            lw=1.05,
-            zorder=4,
-        )
-        ax.scatter([col_x1], [y_mid], s=10, color=ink_color, zorder=5)
-
-        st_code = str(r.get("Station", "") or "").strip() or f"ST-{idx + 1}"
-        elev_txt = f"{t_m:.0f} mdpl" if float(t_m).is_integer() else f"{t_m:.2f} mdpl"
-        lines = [f"{st_code} ({elev_txt})", f"Litologi {lith_name}"]
-        if show_thickness:
-            lines.append(f"ketebalan ± {thick:.2f} m")
-        notes_txt = str(r.get("Notes", "") or "").strip()
-        if notes_txt:
-            lines.append(notes_txt)
+        # Garis penghubung dari batas atas & bawah litologi ke batas atas & bawah blok deskripsi
+        d_top = desc_tops[idx]
+        d_bot = desc_bots[idx]
+        ax.plot([col_x1, elbow_x], [b_m, d_top], color=ink_color, lw=1.0, zorder=4)
+        ax.plot([col_x1, elbow_x], [t_m, d_bot], color=ink_color, lw=1.0, zorder=4)
+        ax.plot([elbow_x, elbow_x], [d_top, d_bot], color=ink_color, lw=1.15, zorder=4)
+        ax.plot([elbow_x, text_x - 0.06], [d_top, d_top], color=ink_color, lw=0.85, zorder=4)
+        ax.plot([elbow_x, text_x - 0.06], [d_bot, d_bot], color=ink_color, lw=0.85, zorder=4)
 
         ax.text(
             text_x,
-            y_lbl,
-            "\n".join(lines),
-            fontsize=8.2,
+            label_y[idx],
+            "\n".join(built_lines[idx]),
+            fontsize=fontsize,
             color=ink_color,
             va="center",
             ha="left",
-            linespacing=1.22,
+            linespacing=linespacing,
             zorder=5,
         )
 
