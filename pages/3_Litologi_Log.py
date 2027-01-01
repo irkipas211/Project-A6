@@ -1,6 +1,7 @@
 import io
 import re
 import textwrap
+import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 from matplotlib.offsetbox import AnnotationBbox, OffsetImage
@@ -18,7 +19,7 @@ st.set_page_config(
 )
 
 st.title("🧱 Litologi Log / Stratigrafi Komposit")
-st.caption("Pilih mode tampilan di paling awal: Log Full (SedLog) atau Kolom Ringkas.")
+st.caption("Pilih mode tampilan di paling awal: Kolom Ringkas atau Litologi Log Full (SedLog).")
 
 INCH_PER_CM = 1.0 / 2.54
 
@@ -156,6 +157,18 @@ def _to_hex6(val: object, fallback: str = "#dcd64a") -> str:
     if _HEX6_RE.match(fb):
         return (fb if fb.startswith("#") else f"#{fb}").upper()
     return "#DCD64A"
+
+
+def _callout_ink_color(hex_color: str) -> str:
+    try:
+        r, g, b = mcolors.to_rgb(hex_color)
+        lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        if lum > 0.62:
+            factor = 0.48
+            return mcolors.to_hex((r * factor, g * factor, b * factor))
+        return hex_color
+    except Exception:
+        return "#222222"
 
 
 def normalize_layers_df(df: pd.DataFrame) -> pd.DataFrame:
@@ -490,23 +503,52 @@ def render_compact_callout_log(
     y_max = max(x[1] for x in rows)
     y_span = max(y_max - y_min, 1e-6)
 
-    fig_h_in = max(min(h_cm * INCH_PER_CM, 18.0), max(len(rows) * 0.95, 7.0))
-    fig_w_in = max(min(w_cm * INCH_PER_CM, 9.2), 6.6)
+    ordered = sorted(rows, key=lambda x: x[0], reverse=invert_y)
+
+    raw_targets = [0.5 * (b_m + t_m) for b_m, t_m, _ in ordered]
+    min_gap = max(y_span / max(len(ordered) * 1.35, 6.0), 0.35)
+
+    label_y = list(raw_targets)
+    for i in range(1, len(label_y)):
+        if not invert_y:
+            label_y[i] = max(label_y[i], label_y[i - 1] + min_gap)
+        else:
+            label_y[i] = min(label_y[i], label_y[i - 1] - min_gap)
+
+    if not invert_y:
+        max_allowed = y_max + min_gap * 0.4
+        if label_y[-1] > max_allowed:
+            label_y[-1] = max_allowed
+            for i in range(len(label_y) - 2, -1, -1):
+                label_y[i] = min(label_y[i], label_y[i + 1] - min_gap)
+    else:
+        min_allowed = y_min - min_gap * 0.4
+        if label_y[-1] < min_allowed:
+            label_y[-1] = min_allowed
+            for i in range(len(label_y) - 2, -1, -1):
+                label_y[i] = max(label_y[i], label_y[i + 1] + min_gap)
+
+    y_lo_lim = min(y_min, min(label_y)) - y_span * 0.05
+    y_hi_lim = max(y_max, max(label_y)) + y_span * 0.05
+
+    fig_h_in = max(min(h_cm * INCH_PER_CM, 18.0), max(len(ordered) * 1.05, 8.0))
+    fig_w_in = max(min(w_cm * INCH_PER_CM, 11.5), 8.2)
 
     fig, ax = plt.subplots(figsize=(fig_w_in, fig_h_in), facecolor="white")
     scale_x = 1.15
     col_x0 = 1.45
-    col_w = 1.25
+    col_w = 1.35
     col_x1 = col_x0 + col_w
-    text_x = col_x1 + 0.16
+    elbow_x = col_x1 + 0.32
+    text_x = col_x1 + 0.65
 
-    ax.set_xlim(0.0, 7.4)
-    ax.set_ylim(y_min - y_span * 0.03, y_max + y_span * 0.03)
+    ax.set_xlim(0.0, 9.8)
+    ax.set_ylim(y_lo_lim, y_hi_lim)
     if not invert_y:
         ax.invert_yaxis()
 
     ax.plot([scale_x, scale_x], [y_min, y_max], color="black", lw=1.4, zorder=4)
-    ax.text(scale_x * 0.52, y_min - y_span * 0.018, "SCALE (m)", fontsize=7.6, fontweight="bold", ha="center", va="bottom")
+    ax.text(scale_x * 0.52, y_min - y_span * 0.02, "SCALE (m)", fontsize=7.8, fontweight="bold", ha="center", va="bottom")
 
     major_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + tick_step * 0.5, tick_step)
     minor_step = max(tick_step * 0.5, 0.25)
@@ -519,27 +561,12 @@ def render_compact_callout_log(
         if y_min - 1e-6 <= t <= y_max + 1e-6:
             ax.plot([scale_x - 0.26, scale_x], [t, t], color="black", lw=1.05, zorder=4)
             lbl = f"{int(t)}" if float(t).is_integer() else f"{t:.1f}"
-            ax.text(scale_x - 0.32, t, lbl, fontsize=7.6, ha="right", va="center", zorder=5)
+            ax.text(scale_x - 0.32, t, lbl, fontsize=7.8, ha="right", va="center", zorder=5)
 
     for sp in ax.spines.values():
         sp.set_visible(False)
     ax.set_xticks([])
     ax.set_yticks([])
-
-    ordered = sorted(rows, key=lambda x: x[1], reverse=not invert_y)
-
-    label_y_positions = []
-    min_gap_data = y_span * (0.085 if show_thickness else 0.065)
-    raw_targets = [0.5 * (b_m + t_m) for b_m, t_m, _ in ordered]
-    for idx, y_target in enumerate(raw_targets):
-        if idx == 0:
-            label_y_positions.append(y_target)
-        else:
-            prev_y = label_y_positions[-1]
-            if not invert_y:
-                label_y_positions.append(max(y_target, prev_y + min_gap_data))
-            else:
-                label_y_positions.append(min(y_target, prev_y - min_gap_data))
 
     prev_top_edge = None
     for idx, (b_m, t_m, r) in enumerate(ordered):
@@ -547,7 +574,8 @@ def render_compact_callout_log(
         lith_name = str(r.get("Litologi", "Batupasir Sedang"))
         style = lith_style_map.get(lith_name, DEFAULT_LITH_STYLE["Batupasir Sedang"])
 
-        color = str(r.get("Warna_Hex") or "").strip() or style["color"]
+        color = _to_hex6(r.get("Warna_Hex") or "", fallback=style["color"])
+        ink_color = _callout_ink_color(color)
         hatch_raw = str(r.get("Hatch") or "").strip()
         hatch = style["hatch"] if hatch_raw == "" else ("" if hatch_raw.lower() == "none" else hatch_raw)
         use_custom_plus = hatch == "andesit_plus"
@@ -570,22 +598,29 @@ def render_compact_callout_log(
                 col_x1,
                 b_m,
                 t_m,
-                x_xlim_span=7.4,
-                y_ylim_span=y_span * 1.06,
+                x_xlim_span=9.8,
+                y_ylim_span=max(abs(y_hi_lim - y_lo_lim), 1e-6),
                 cols_target=3,
                 zorder=3,
             )
 
         y_mid = 0.5 * (b_m + t_m)
-        y_lbl = label_y_positions[idx]
+        y_lbl = label_y[idx]
 
-        ax.plot([col_x1, text_x - 0.04], [y_mid, y_lbl], color=color, lw=1.0, zorder=4)
+        ax.plot(
+            [col_x1, elbow_x, elbow_x, text_x - 0.06],
+            [y_mid, y_mid, y_lbl, y_lbl],
+            color=ink_color,
+            lw=1.05,
+            zorder=4,
+        )
+        ax.scatter([col_x1], [y_mid], s=10, color=ink_color, zorder=5)
 
         st_code = str(r.get("Station", "") or "").strip() or f"ST-{idx + 1}"
         elev_txt = f"{t_m:.0f} mdpl" if float(t_m).is_integer() else f"{t_m:.2f} mdpl"
         lines = [f"{st_code} ({elev_txt})", f"Litologi {lith_name}"]
         if show_thickness:
-            lines.append(f"dengan ketebalan ± {thick:.2f} m")
+            lines.append(f"ketebalan ± {thick:.2f} m")
         notes_txt = str(r.get("Notes", "") or "").strip()
         if notes_txt:
             lines.append(notes_txt)
@@ -594,8 +629,8 @@ def render_compact_callout_log(
             text_x,
             y_lbl,
             "\n".join(lines),
-            fontsize=8.1,
-            color=color,
+            fontsize=8.2,
+            color=ink_color,
             va="center",
             ha="left",
             linespacing=1.22,
@@ -953,7 +988,6 @@ view_mode = st.radio(
 active_lith_map = st.session_state["log_lith_style_map"]
 
 if view_mode == "compact_callout":
-    # Halaman khusus Kolom Ringkas: simpel, hanya kontrol & kolom yang dipakai
     c1, c2, c3, c4, c5, c6 = st.columns([1.2, 1.4, 1.2, 1.2, 1.2, 1.2])
     with c1:
         paper_size = st.selectbox("Kertas", options=["A4", "A3", "A2", "A1", "A0"], index=1, key="cmp_paper")
@@ -1046,7 +1080,6 @@ if view_mode == "compact_callout":
     plt.close(fig_compact)
 
 else:
-    # Mode Litologi Log Full (SedLog)
     with st.container(border=True):
         st.subheader("Pengaturan Kertas & Skala")
         c1, c2, c3, c4, c5 = st.columns(5)
