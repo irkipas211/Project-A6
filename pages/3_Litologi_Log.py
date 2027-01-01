@@ -43,9 +43,29 @@ GRAIN_POSITIONS = [
 
 GRAIN_WIDTH_MAP = {name: pos for name, pos in GRAIN_POSITIONS}
 
+GRAIN_NUMERIC_FALLBACK = {
+    "clay": 0.5,
+    "silt": 1.5,
+    "vf": 2.5,
+    "f": 3.5,
+    "m": 4.5,
+    "c": 5.5,
+    "vc": 6.0,
+    "gran": 6.3,
+    "pebb": 6.6,
+    "cobb": 6.8,
+    "boul": 7.0,
+}
+
+GRAIN_SCALE_MODES = {
+    "wentworth_cat": "Kategori Wentworth (MUD/SAND/GRAVEL)",
+    "numeric_scale": "Ukuran Butir Numerik (0, 2, 4, 6 + Tick)",
+}
+
 CALLOUT_MODES = {
-    "symbol_col": "Hanya di kolom simbol (garis tetap ke Grain)",
-    "grain_color": "Simbol & warna sampai Grain",
+    "grain_color": "Opsi 1: Simbol & warna litologi sampai Grain",
+    "grain_symbol_only": "Opsi 2: Simbol saja sampai Grain (tanpa warna di Grain)",
+    "lith_only_white_grain": "Opsi 3: Simbol & warna di Lithology; Grain blok putih",
 }
 
 LITH_STYLE = {
@@ -64,6 +84,7 @@ REQUIRED_COLUMNS = [
     "Top_m",
     "Litologi",
     "Grain",
+    "Grain_Num",
     "Warna_Hex",
     "Hatch",
     "Struktur",
@@ -84,6 +105,8 @@ COLUMN_ALIASES = {
     "litologi": "Litologi",
     "lithology": "Litologi",
     "grain": "Grain",
+    "grain_num": "Grain_Num",
+    "ukuran_butir": "Grain_Num",
     "warna_hex": "Warna_Hex",
     "color": "Warna_Hex",
     "hatch": "Hatch",
@@ -103,15 +126,15 @@ COLUMN_ALIASES = {
 
 DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
     [
-        {"Bottom_m": 99.0, "Top_m": 100.0, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 100.0, "Top_m": 100.6, "Litologi": "Batulempung", "Grain": "silt", "Warna_Hex": "#0f541b", "Hatch": "none", "Struktur": "", "Callout_Simbol": "", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 100.6, "Top_m": 101.6, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 101.6, "Top_m": 102.8, "Litologi": "Batupasir Kasar", "Grain": "c", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 102.8, "Top_m": 103.8, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 103.8, "Top_m": 104.5, "Litologi": "Batupasir Halus", "Grain": "f", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 104.5, "Top_m": 105.4, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 105.4, "Top_m": 105.9, "Litologi": "Batupasir Halus", "Grain": "f", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 105.9, "Top_m": 106.7, "Litologi": "Batupasir Sedang", "Grain": "m", "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 99.0, "Top_m": 100.0, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "S", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 100.0, "Top_m": 100.6, "Litologi": "Batulempung", "Grain": "silt", "Grain_Num": 1.5, "Warna_Hex": "#0f541b", "Hatch": "none", "Struktur": "", "Callout_Simbol": "F", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 100.6, "Top_m": 101.6, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "A", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 101.6, "Top_m": 102.8, "Litologi": "Batupasir Kasar", "Grain": "c", "Grain_Num": 6.0, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "B", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 102.8, "Top_m": 103.8, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 103.8, "Top_m": 104.5, "Litologi": "Batupasir Halus", "Grain": "f", "Grain_Num": 3.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 104.5, "Top_m": 105.4, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 5.0, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 105.4, "Top_m": 105.9, "Litologi": "Batupasir Halus", "Grain": "f", "Grain_Num": 3.0, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 105.9, "Top_m": 106.7, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 6.5, "Warna_Hex": "#dcd64a", "Hatch": "..", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
     ]
 )
 
@@ -128,10 +151,17 @@ def normalize_layers_df(df: pd.DataFrame) -> pd.DataFrame:
 
     for col in REQUIRED_COLUMNS:
         if col not in out.columns:
-            out[col] = 0.0 if col in ("Bottom_m", "Top_m") else ""
+            if col in ("Bottom_m", "Top_m"):
+                out[col] = 0.0
+            elif col == "Grain_Num":
+                out[col] = np.nan
+            else:
+                out[col] = ""
 
     out["Bottom_m"] = pd.to_numeric(out["Bottom_m"], errors="coerce").fillna(0.0)
     out["Top_m"] = pd.to_numeric(out["Top_m"], errors="coerce").fillna(0.0)
+    out["Grain_Num"] = pd.to_numeric(out["Grain_Num"], errors="coerce")
+
     for col in (
         "Litologi",
         "Grain",
@@ -148,6 +178,16 @@ def normalize_layers_df(df: pd.DataFrame) -> pd.DataFrame:
 
     out.loc[out["Litologi"].str.strip() == "", "Litologi"] = "Batupasir Sedang"
     out.loc[out["Grain"].str.strip() == "", "Grain"] = "m"
+
+    missing_num = out["Grain_Num"].isna()
+    if missing_num.any():
+        out.loc[missing_num, "Grain_Num"] = (
+            out.loc[missing_num, "Grain"]
+            .str.strip()
+            .str.lower()
+            .map(GRAIN_NUMERIC_FALLBACK)
+            .fillna(4.0)
+        )
     return out[REQUIRED_COLUMNS]
 
 
@@ -323,7 +363,10 @@ def render_strat_body_into_bbox(
     invert_y: bool = False,
     notes_wrap_width: int = 88,
     mdpl_bawah: str = "",
-    callout_mode: str = "symbol_col",
+    callout_mode: str = "grain_color",
+    grain_scale_mode: str = "wentworth_cat",
+    grain_max_num: float = 7.0,
+    grain_major_step: float = 2.0,
 ):
     plt.rcParams["hatch.linewidth"] = 0.45
 
@@ -369,20 +412,38 @@ def render_strat_body_into_bbox(
         sp.set_linewidth(1.1)
 
     ax_grain_hdr = fig.add_subplot(sub_gs[0, 2])
-    ax_grain_hdr.set_xlim(0, 11.0)
-    ax_grain_hdr.set_ylim(0, 10.0)
     ax_grain_hdr.set_xticks([])
     ax_grain_hdr.set_yticks([])
     for sp in ax_grain_hdr.spines.values():
         sp.set_linewidth(1.1)
 
-    ax_grain_hdr.text(1.5, 6.8, "MUD", fontsize=8.2, ha="center", va="center")
-    ax_grain_hdr.text(4.7, 6.8, "SAND", fontsize=8.2, ha="center", va="center")
-    ax_grain_hdr.text(8.85, 6.8, "GRAVEL", fontsize=8.2, ha="center", va="center")
+    is_numeric_grain = grain_scale_mode == "numeric_scale"
+    grain_x_max = max(float(grain_max_num), 2.0) if is_numeric_grain else 11.0
 
-    for label, x_pos in GRAIN_POSITIONS:
-        ax_grain_hdr.plot([x_pos, x_pos], [0.0, 1.3], color="black", lw=0.85)
-        ax_grain_hdr.text(x_pos, 1.6, label, fontsize=6.8, rotation=90, ha="center", va="bottom")
+    ax_grain_hdr.set_xlim(0, grain_x_max)
+    ax_grain_hdr.set_ylim(0, 10.0)
+
+    if is_numeric_grain:
+        ax_grain_hdr.text(grain_x_max * 0.5, 8.3, "Ukuran Butir", fontsize=8.4, ha="center", va="center")
+        major_step = max(float(grain_major_step), 0.5)
+        minor_step = major_step * 0.25
+        major_g = np.arange(0.0, grain_x_max + major_step * 0.01, major_step)
+        minor_g = np.arange(0.0, grain_x_max + minor_step * 0.01, minor_step)
+
+        for gx in minor_g:
+            ax_grain_hdr.plot([gx, gx], [0.0, 2.2], color="black", lw=0.7)
+        for gx in major_g:
+            ax_grain_hdr.plot([gx, gx], [0.0, 3.6], color="black", lw=1.1)
+            lbl = f"{int(gx)}" if float(gx).is_integer() else f"{gx:.1f}"
+            ax_grain_hdr.text(gx, 4.0, lbl, fontsize=7.6, rotation=90, ha="center", va="bottom")
+    else:
+        ax_grain_hdr.text(1.5, 6.8, "MUD", fontsize=8.2, ha="center", va="center")
+        ax_grain_hdr.text(4.7, 6.8, "SAND", fontsize=8.2, ha="center", va="center")
+        ax_grain_hdr.text(8.85, 6.8, "GRAVEL", fontsize=8.2, ha="center", va="center")
+
+        for label, x_pos in GRAIN_POSITIONS:
+            ax_grain_hdr.plot([x_pos, x_pos], [0.0, 1.3], color="black", lw=0.85)
+            ax_grain_hdr.text(x_pos, 1.6, label, fontsize=6.8, rotation=90, ha="center", va="bottom")
 
     ax_scale = fig.add_subplot(sub_gs[1, 0])
     ax_lith_bar = fig.add_subplot(sub_gs[1, 1])
@@ -429,7 +490,7 @@ def render_strat_body_into_bbox(
             zorder=10,
         )
 
-    ax_grain.set_xlim(0, 11.0)
+    ax_grain.set_xlim(0, grain_x_max)
     ax_lith_bar.set_xlim(0, 1)
     ax_lith_bar.set_yticks([])
     ax_struct.set_xlim(0, 2.0)
@@ -449,7 +510,8 @@ def render_strat_body_into_bbox(
         ax_station.plot([0, 1], [y1, y1], color="black", lw=0.9, ls=":")
         ax_station.text(0.5, 0.5 * (y0 + y1), st_code, fontsize=7.0, rotation=90, ha="center", va="center")
 
-    show_in_grain = callout_mode == "grain_color"
+    prev_gw: float | None = None
+    prev_y_edge: float | None = None
 
     for _, r in df.iterrows():
         b_m = float(r.get("Bottom_m", 0.0) or 0.0)
@@ -463,11 +525,40 @@ def render_strat_body_into_bbox(
         color = str(r.get("Warna_Hex") or "").strip() or style["color"]
         hatch_raw = str(r.get("Hatch") or "").strip()
         hatch = style["hatch"] if hatch_raw == "" else ("" if hatch_raw.lower() == "none" else hatch_raw)
-        gw = GRAIN_WIDTH_MAP.get(str(r.get("Grain", style["grain"])).strip().lower(), 4.7)
 
+        if is_numeric_grain:
+            raw_num = r.get("Grain_Num", np.nan)
+            if pd.notna(raw_num):
+                gw = float(np.clip(float(raw_num), 0.0, grain_x_max))
+            else:
+                g_key = str(r.get("Grain", style["grain"])).strip().lower()
+                gw = float(np.clip(GRAIN_NUMERIC_FALLBACK.get(g_key, 4.0), 0.0, grain_x_max))
+        else:
+            gw = GRAIN_WIDTH_MAP.get(str(r.get("Grain", style["grain"])).strip().lower(), 4.7)
+
+        # Kolom LITHOLOGY selalu menampilkan warna & hatch litologi
         ax_lith_bar.add_patch(Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=hatch, zorder=2))
-        ax_grain.add_patch(Rectangle((0, b_m), gw, thick, facecolor=color, edgecolor="black", lw=0.9, hatch=hatch, zorder=2))
-        ax_grain.plot([0, 11.0], [t_m, t_m], color="black", lw=0.85, zorder=3, clip_on=True)
+
+        # Kolom GRAIN:
+        # - Opsi 1 (grain_color): warna & hatch litologi sampai Grain
+        # - Opsi 2 (grain_symbol_only): blok putih (tanpa warna/hatch), simbol di ujung Grain
+        # - Opsi 3 (lith_only_white_grain): blok putih bertingkat saja (tanpa warna & tanpa simbol di Grain)
+        if callout_mode == "grain_color":
+            grain_face = color
+            grain_hatch = hatch
+        else:
+            grain_face = "white"
+            grain_hatch = ""
+
+        ax_grain.add_patch(Rectangle((0, b_m), gw, thick, facecolor=grain_face, edgecolor="black", lw=1.0, hatch=grain_hatch, zorder=2))
+        ax_grain.plot([0, grain_x_max], [t_m, t_m], color="black", lw=0.85, zorder=3, clip_on=True)
+
+        # Garis penghubung vertikal antar-tingkat blok
+        if prev_gw is not None and prev_y_edge is not None:
+            if abs(prev_y_edge - b_m) <= 1e-6 and abs(prev_gw - gw) > 1e-6:
+                ax_grain.plot([prev_gw, gw], [b_m, b_m], color="black", lw=1.05, zorder=4)
+        prev_gw = gw
+        prev_y_edge = t_m
 
         y_mid = 0.5 * (b_m + t_m)
         struct_txt = str(r.get("Struktur", "") or "").strip()
@@ -477,11 +568,10 @@ def render_strat_body_into_bbox(
             ax_struct.text(0.45, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
 
         if callout_code:
-            # Garis putus-putus selalu ditarik sampai ke Grain
-            ax_grain.plot([gw, 11.0], [y_mid, y_mid], color="black", lw=0.9, ls="--", zorder=4, clip_on=True)
-            if show_in_grain:
+            if callout_mode == "grain_color":
+                ax_grain.plot([gw, grain_x_max], [y_mid, y_mid], color="black", lw=0.9, ls="--", zorder=4, clip_on=True)
                 txt_col = "white" if _luminance_is_dark(color) else "black"
-                grain_badge_x = min(max(gw - 1.35, 0.25), 9.6)
+                grain_badge_x = min(max(gw - grain_x_max * 0.12, 0.2), grain_x_max * 0.82)
                 _draw_callout_badge(
                     ax_grain,
                     x_box=grain_badge_x,
@@ -489,12 +579,28 @@ def render_strat_body_into_bbox(
                     symbol_code=callout_code,
                     y_min=y_min,
                     y_max=y_max,
-                    box_w=1.15,
+                    box_w=max(grain_x_max * 0.10, 0.45),
                     facecolor=color,
                     text_color=txt_col,
                     draw_arrow=False,
                 )
+            elif callout_mode == "grain_symbol_only":
+                ax_grain.plot([gw, grain_x_max], [y_mid, y_mid], color="black", lw=0.9, ls="--", zorder=4, clip_on=True)
+                grain_badge_x = min(max(gw - grain_x_max * 0.12, 0.2), grain_x_max * 0.82)
+                _draw_callout_badge(
+                    ax_grain,
+                    x_box=grain_badge_x,
+                    y_mid=y_mid,
+                    symbol_code=callout_code,
+                    y_min=y_min,
+                    y_max=y_max,
+                    box_w=max(grain_x_max * 0.10, 0.45),
+                    facecolor="white",
+                    text_color="black",
+                    draw_arrow=False,
+                )
             else:
+                # Opsi 3: simbol hanya di kolom LITHOLOGY / STRUCTURES (tidak di Grain)
                 _draw_callout_badge(
                     ax_struct,
                     x_box=1.25,
@@ -552,13 +658,32 @@ with st.container(border=True):
     with c5:
         scale_mode = st.selectbox("Skala", options=["Skala Terkunci", "Otomatis Pas 1 Lembar"], key="log_scale_mode")
 
-    callout_mode = st.radio(
-        "Opsi Simbol & Warna Callout",
-        options=list(CALLOUT_MODES.keys()),
-        format_func=lambda k: CALLOUT_MODES[k],
-        horizontal=True,
-        key="log_callout_mode_v2",
-    )
+    g1, g2 = st.columns([2, 3])
+    with g1:
+        grain_scale_mode = st.radio(
+            "Model Kolom Grain",
+            options=list(GRAIN_SCALE_MODES.keys()),
+            format_func=lambda k: GRAIN_SCALE_MODES[k],
+            horizontal=False,
+            key="log_grain_scale_mode",
+        )
+    with g2:
+        callout_mode = st.radio(
+            "Opsi Tampilan Simbol & Grain",
+            options=list(CALLOUT_MODES.keys()),
+            format_func=lambda k: CALLOUT_MODES[k],
+            horizontal=False,
+            key="log_callout_mode_v4",
+        )
+
+    grain_max_num = 7.0
+    grain_major_step = 2.0
+    if grain_scale_mode == "numeric_scale":
+        gn1, gn2 = st.columns(2)
+        with gn1:
+            grain_max_num = float(st.number_input("Maks Skala Ukuran Butir", min_value=2.0, max_value=20.0, value=7.0, step=1.0, key="log_grain_max_num"))
+        with gn2:
+            grain_major_step = float(st.number_input("Interval Angka Butir", min_value=0.5, max_value=5.0, value=2.0, step=0.5, key="log_grain_major_step"))
 
     fixed_ratio = 100
     track_hdr_cm = 4.2
@@ -621,6 +746,7 @@ with tab_body:
         column_config={
             "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(LITH_STYLE.keys()), required=True),
             "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys()), required=True),
+            "Grain_Num": st.column_config.NumberColumn("Grain_Num", min_value=0.0, max_value=20.0, step=0.1),
             "Callout_Simbol": st.column_config.SelectboxColumn("Callout", options=["", "A", "B", "F", "S"]),
         },
         key="log_layers_editor",
@@ -729,6 +855,9 @@ render_strat_body_into_bbox(
     notes_wrap_width=notes_wrap,
     mdpl_bawah=ftr_mdpl_bawah,
     callout_mode=callout_mode,
+    grain_scale_mode=grain_scale_mode,
+    grain_max_num=grain_max_num,
+    grain_major_step=grain_major_step,
 )
 ax_f = fig_merged.add_subplot(gs_m[2, 0])
 draw_footer_panel(ax_f, footer_payload)
@@ -755,6 +884,9 @@ render_strat_body_into_bbox(
     notes_wrap_width=notes_wrap,
     mdpl_bawah=ftr_mdpl_bawah,
     callout_mode=callout_mode,
+    grain_scale_mode=grain_scale_mode,
+    grain_max_num=grain_max_num,
+    grain_major_step=grain_major_step,
 )
 
 fig_ftr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, footer_h_cm * INCH_PER_CM), facecolor="white")
