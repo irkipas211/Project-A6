@@ -250,6 +250,14 @@ def _draw_callout_badge(
         ax.text(cx, y_mid, symbol_code, fontsize=7.0, fontweight="bold", color=text_color, ha="center", va="center", zorder=8)
 
 
+def _luminance_is_dark(hex_color: str) -> bool:
+    c = hex_color.lstrip("#")
+    if len(c) != 6:
+        return False
+    r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 125
+
+
 def draw_header_panel(ax_hdr, header_cfg: dict, paper: str, orientation: str, scale_text: str, total_m: float):
     ax_hdr.set_xlim(0, 100)
     ax_hdr.set_ylim(0, 10)
@@ -296,14 +304,6 @@ def draw_footer_panel(ax_ftr, footer_cfg: dict):
 
     ax_ftr.text(2.0, 6.5, f"Keterangan / Footer: {catatan_line}", fontsize=8.5, va="center")
     ax_ftr.text(2.0, 2.7, footer_cfg["kredit_footer"], fontsize=8.0, color="#444444", va="center")
-
-
-def _luminance_is_dark(hex_color: str) -> bool:
-    c = hex_color.lstrip("#")
-    if len(c) != 6:
-        return False
-    r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
-    return (0.299 * r + 0.587 * g + 0.114 * b) < 125
 
 
 def render_strat_body_into_bbox(
@@ -400,12 +400,12 @@ def render_strat_body_into_bbox(
     major_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + tick_step * 0.5, tick_step)
     minor_step = max(tick_step * 0.5, 0.25)
     minor_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + minor_step * 0.5, minor_step)
-    ax_scale.set_xlim(0, 1)
+    ax_scale.set_xlim(-0.9, 1.0)
     ax_scale.set_yticks(major_ticks)
     ax_scale.set_yticks(minor_ticks, minor=True)
     ax_scale.set_yticklabels([f"{int(t)}" if float(t).is_integer() else f"{t:.1f}" for t in major_ticks], fontsize=7.6)
-    ax_scale.tick_params(axis="y", which="major", direction="in", length=8, width=1.0, pad=-34)
-    ax_scale.tick_params(axis="y", which="minor", direction="in", length=4.5, width=0.8)
+    ax_scale.tick_params(axis="y", which="major", direction="inout", length=7, width=1.0, pad=3)
+    ax_scale.tick_params(axis="y", which="minor", direction="in", length=4, width=0.8)
     ax_scale.spines["left"].set_visible(True)
     ax_scale.spines["left"].set_linewidth(1.6)
     ax_scale.spines["left"].set_color("black")
@@ -413,7 +413,7 @@ def render_strat_body_into_bbox(
     if mdpl_bawah.strip():
         y_bottom_anchor = y_max if not invert_y else y_min
         ax_scale.text(
-            0.5,
+            0.05,
             y_bottom_anchor,
             f" {mdpl_bawah.strip()} mdpl",
             fontsize=6.5,
@@ -462,47 +462,46 @@ def render_strat_body_into_bbox(
 
         ax_lith_bar.add_patch(Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=hatch, zorder=2))
         ax_grain.add_patch(Rectangle((0, b_m), gw, thick, facecolor=color, edgecolor="black", lw=0.9, hatch=hatch, zorder=2))
-        ax_grain.plot([0, 11.0], [t_m, t_m], color="black", lw=0.85, zorder=3)
+        ax_grain.plot([0, 11.0], [t_m, t_m], color="black", lw=0.85, zorder=3, clip_on=True)
 
         y_mid = 0.5 * (b_m + t_m)
         struct_txt = str(r.get("Struktur", "") or "").strip()
         callout_code = str(r.get("Callout_Simbol", "") or "").strip()
 
-        # Garis putus-putus selalu ditarik sampai ke tepi blok Grain
-        if callout_code or struct_txt:
-            ax_grain.plot([gw, 11.0], [y_mid, y_mid], color="black", lw=1.0, ls="--", zorder=5, clip_on=False)
-
         if struct_txt:
             ax_struct.text(0.45, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
 
-        if symbol_and_color_to_grain and callout_code:
-            txt_col = "white" if _luminance_is_dark(color) else "black"
-            grain_badge_x = min(max(gw - 1.35, 0.25), 9.6)
-            _draw_callout_badge(
-                ax_grain,
-                x_box=grain_badge_x,
-                y_mid=y_mid,
-                symbol_code=callout_code,
-                y_min=y_min,
-                y_max=y_max,
-                box_w=1.15,
-                facecolor=color,
-                text_color=txt_col,
-                draw_arrow=False,
-            )
-        else:
-            _draw_callout_badge(
-                ax_struct,
-                x_box=1.25,
-                y_mid=y_mid,
-                symbol_code=callout_code,
-                y_min=y_min,
-                y_max=y_max,
-                box_w=0.55,
-                facecolor="white",
-                text_color="black",
-                draw_arrow=True,
-            )
+        if callout_code:
+            if symbol_and_color_to_grain:
+                ax_grain.plot([gw, 11.0], [y_mid, y_mid], color="black", lw=1.0, ls="--", zorder=5, clip_on=True)
+                txt_col = "white" if _luminance_is_dark(color) else "black"
+                grain_badge_x = min(max(gw - 1.35, 0.25), 9.6)
+                _draw_callout_badge(
+                    ax_grain,
+                    x_box=grain_badge_x,
+                    y_mid=y_mid,
+                    symbol_code=callout_code,
+                    y_min=y_min,
+                    y_max=y_max,
+                    box_w=1.15,
+                    facecolor=color,
+                    text_color=txt_col,
+                    draw_arrow=False,
+                )
+            else:
+                ax_struct.plot([-2.0, 1.25], [y_mid, y_mid], color="black", lw=0.95, ls="--", zorder=5, clip_on=True)
+                _draw_callout_badge(
+                    ax_struct,
+                    x_box=1.25,
+                    y_mid=y_mid,
+                    symbol_code=callout_code,
+                    y_min=y_min,
+                    y_max=y_max,
+                    box_w=0.55,
+                    facecolor="white",
+                    text_color="black",
+                    draw_arrow=False,
+                )
 
         notes_txt = str(r.get("Notes", "") or "").strip()
         ax_notes.add_patch(Rectangle((0, b_m), 10.0, thick, fill=False, edgecolor="#999999", lw=0.6))
@@ -706,7 +705,7 @@ gs_m = GridSpec(
     figure=fig_merged,
     height_ratios=[header_h_cm, body_h_cm, footer_h_cm],
     hspace=0.0,
-    left=0.0,
+    left=0.045,
     right=1.0,
     top=1.0,
     bottom=0.0,
@@ -737,7 +736,7 @@ ax_hdr_only = fig_hdr_only.add_axes([0.0, 0.0, 1.0, 1.0])
 draw_header_panel(ax_hdr_only, header_payload, paper_size, orientation, scale_text, total_m)
 
 fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, body_h_cm * INCH_PER_CM), facecolor="white")
-body_bbox = fig_body_only.add_axes([0.0, 0.0, 1.0, 1.0]).get_position()
+body_bbox = fig_body_only.add_axes([0.045, 0.0, 0.955, 1.0]).get_position()
 for _ax in list(fig_body_only.axes):
     _ax.remove()
 render_strat_body_into_bbox(
