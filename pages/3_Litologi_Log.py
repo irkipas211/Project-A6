@@ -80,7 +80,7 @@ DEFAULT_LITH_STYLE = {
     "Batupasir Kasar": {"color": "#dcd64a", "hatch": "oo", "grain": "c"},
     "Breksi / Konglomerat": {"color": "#b88b3a", "hatch": "xx", "grain": "pebb"},
     "Tuff": {"color": "#e8df9a", "hatch": "//", "grain": "vf"},
-    "Andesit": {"color": "#6c757d", "hatch": "++", "grain": "cobb"},
+    "Andesit": {"color": "#ff0505", "hatch": "++", "grain": "cobb"},
 }
 
 REQUIRED_COLUMNS = [
