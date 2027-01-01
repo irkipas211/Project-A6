@@ -18,7 +18,7 @@ st.set_page_config(
 )
 
 st.title("🧱 Litologi Log / Stratigrafi Komposit")
-st.caption("Edit Header, Isi, dan Footer terpisah; pilih kertas A0–A4 dengan skala cetak presisi.")
+st.caption("Pilih mode tampilan di paling awal: Log Full (SedLog) atau Kolom Ringkas + Callout.")
 
 INCH_PER_CM = 1.0 / 2.54
 
@@ -30,7 +30,6 @@ PAPER_SIZES_CM = {
     "A4": (21.0, 29.7),
 }
 
-# Posisi grain dengan jeda antar kelompok MUD, SAND, dan GRAVEL (rentang 0..11)
 GRAIN_POSITIONS = [
     ("clay", 1.0),
     ("silt", 2.0),
@@ -290,7 +289,6 @@ def _draw_plus_grid_overlay(
 
     y_lo = min(y_bot, y_top)
     data_per_in_x, data_per_in_y = _get_ax_data_per_inch(ax, x_xlim_span, y_ylim_span)
-
     height_in = height / max(data_per_in_y, 1e-6)
 
     n_rows = _choose_plus_row_count(height_in)
@@ -446,6 +444,136 @@ def draw_footer_panel(ax_ftr, footer_cfg: dict):
     ax_ftr.text(2.0, 2.7, footer_cfg["kredit_footer"], fontsize=8.0, color="#444444", va="center")
 
 
+def render_compact_callout_log(
+    df: pd.DataFrame,
+    lith_style_map: dict,
+    w_cm: float,
+    h_cm: float,
+    invert_y: bool = False,
+    show_cross_gaps: bool = True,
+    show_thickness: bool = True,
+) -> plt.Figure:
+    plt.rcParams["hatch.linewidth"] = 0.65
+
+    rows = []
+    for _, r in df.iterrows():
+        b_m = float(r.get("Bottom_m", 0.0) or 0.0)
+        t_m = float(r.get("Top_m", b_m) or b_m)
+        if t_m <= b_m:
+            continue
+        rows.append((b_m, t_m, r))
+
+    if not rows:
+        fig, ax = plt.subplots(figsize=(w_cm * INCH_PER_CM, h_cm * INCH_PER_CM))
+        ax.text(0.5, 0.5, "Tidak ada data lapisan valid", ha="center", va="center")
+        ax.axis("off")
+        return fig
+
+    y_min = min(x[0] for x in rows)
+    y_max = max(x[1] for x in rows)
+    y_span = max(y_max - y_min, 1e-6)
+
+    fig_h_in = max(min(h_cm * INCH_PER_CM, 18.0), max(len(rows) * 0.95, 7.0))
+    fig_w_in = max(min(w_cm * INCH_PER_CM, 11.0), 6.5)
+
+    fig, ax = plt.subplots(figsize=(fig_w_in, fig_h_in), facecolor="white")
+    ax.set_xlim(0.0, 10.0)
+    ax.set_ylim(y_min - y_span * 0.03, y_max + y_span * 0.03)
+    if not invert_y:
+        ax.invert_yaxis()
+    ax.axis("off")
+
+    col_x0 = 0.4
+    col_w = 1.65
+    col_x1 = col_x0 + col_w
+    text_x = 3.25
+
+    # Urutkan dari atas ke bawah secara visual
+    ordered = sorted(rows, key=lambda x: x[1], reverse=not invert_y)
+
+    # Hitung posisi label agar tidak saling tumpang tindih
+    label_y_positions = []
+    min_gap_data = y_span * (0.085 if show_thickness else 0.065)
+    raw_targets = [0.5 * (b_m + t_m) for b_m, t_m, _ in ordered]
+    for idx, y_target in enumerate(raw_targets):
+        if idx == 0:
+            label_y_positions.append(y_target)
+        else:
+            prev_y = label_y_positions[-1]
+            if not invert_y:
+                label_y_positions.append(max(y_target, prev_y + min_gap_data))
+            else:
+                label_y_positions.append(min(y_target, prev_y - min_gap_data))
+
+    prev_top_edge = None
+    for idx, (b_m, t_m, r) in enumerate(ordered):
+        thick = t_m - b_m
+        lith_name = str(r.get("Litologi", "Batupasir Sedang"))
+        style = lith_style_map.get(lith_name, DEFAULT_LITH_STYLE["Batupasir Sedang"])
+
+        color = str(r.get("Warna_Hex") or "").strip() or style["color"]
+        hatch_raw = str(r.get("Hatch") or "").strip()
+        hatch = style["hatch"] if hatch_raw == "" else ("" if hatch_raw.lower() == "none" else hatch_raw)
+        use_custom_plus = hatch == "andesit_plus"
+        mpl_hatch = "" if use_custom_plus else hatch
+
+        # Gap silang (X) bila ada jeda elevasi
+        if show_cross_gaps and prev_top_edge is not None:
+            gap = abs(b_m - prev_top_edge) if invert_y else abs(prev_top_edge - b_m)
+            if gap > 0.02:
+                gy0, gy1 = min(prev_top_edge, b_m), max(prev_top_edge, b_m)
+                ax.plot([col_x0, col_x1], [gy0, gy1], color="#666666", lw=0.9)
+                ax.plot([col_x0, col_x1], [gy1, gy0], color="#666666", lw=0.9)
+
+        ax.add_patch(
+            Rectangle((col_x0, b_m), col_w, thick, facecolor=color, edgecolor="black", lw=0.9, hatch=mpl_hatch, zorder=2)
+        )
+        if use_custom_plus:
+            _draw_plus_grid_overlay(
+                ax,
+                col_x0,
+                col_x1,
+                b_m,
+                t_m,
+                x_xlim_span=10.0,
+                y_ylim_span=y_span * 1.06,
+                cols_target=3,
+                zorder=3,
+            )
+
+        y_mid = 0.5 * (b_m + t_m)
+        y_lbl = label_y_positions[idx]
+
+        # Leader line ke kanan
+        ax.plot([col_x1, text_x - 0.12], [y_mid, y_lbl], color=color, lw=1.0, zorder=4)
+
+        st_code = str(r.get("Station", "") or "").strip() or f"ST-{idx + 1}"
+        elev_txt = f"{t_m:.0f} mdpl" if float(t_m).is_integer() else f"{t_m:.2f} mdpl"
+        lines = [f"{st_code} ({elev_txt})", f"Litologi {lith_name}"]
+        if show_thickness:
+            lines.append(f"dengan ketebalan ± {thick:.2f} m")
+        notes_txt = str(r.get("Notes", "") or "").strip()
+        if notes_txt:
+            lines.append(notes_txt)
+
+        ax.text(
+            text_x,
+            y_lbl,
+            "\n".join(lines),
+            fontsize=8.2,
+            color=color,
+            va="center",
+            ha="left",
+            linespacing=1.25,
+            zorder=5,
+        )
+
+        prev_top_edge = b_m if not invert_y else t_m
+
+    fig.tight_layout(pad=0.3)
+    return fig
+
+
 def render_strat_body_into_bbox(
     fig,
     bbox,
@@ -472,7 +600,7 @@ def render_strat_body_into_bbox(
         8,
         figure=fig,
         height_ratios=[track_hdr_cm, plot_h_cm],
-        width_ratios=[1.35, 1.35, 2.55, 0.95, 0.55, 4.35, 0.45, 0.55],
+        width_ratios=[1.55, 1.35, 2.55, 0.95, 0.55, 4.35, 0.45, 0.55],
         hspace=0.0,
         wspace=0.0,
         left=bbox.x0,
@@ -587,6 +715,8 @@ def render_strat_body_into_bbox(
     ax_scale.spines["left"].set_visible(True)
     ax_scale.spines["left"].set_linewidth(1.6)
     ax_scale.spines["left"].set_color("black")
+    ax_scale.patch.set_facecolor("white")
+    ax_scale.set_zorder(1)
 
     if mdpl_bawah.strip():
         y_bottom_anchor = y_max if not invert_y else y_min
@@ -600,12 +730,16 @@ def render_strat_body_into_bbox(
             va="bottom" if not invert_y else "top",
             bbox=dict(boxstyle="square,pad=0.12", facecolor="white", edgecolor="black", lw=0.7),
             zorder=10,
+            clip_on=True,
         )
 
     ax_grain.set_xlim(0, grain_x_max)
     ax_lith_bar.set_xlim(0, 1)
     ax_lith_bar.set_yticks([])
     ax_lith_bar.tick_params(left=False, labelleft=False)
+    ax_lith_bar.patch.set_facecolor("white")
+    ax_lith_bar.set_zorder(2)
+
     ax_struct.set_xlim(0, 2.0)
     ax_struct.set_yticks([])
     ax_station.set_xlim(0, 1.0)
@@ -655,7 +789,7 @@ def render_strat_body_into_bbox(
         mpl_hatch = "" if use_custom_plus else hatch
 
         ax_lith_bar.add_patch(
-            Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=mpl_hatch, zorder=2)
+            Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=mpl_hatch, zorder=2, clip_on=True)
         )
         if use_custom_plus:
             _draw_plus_grid_overlay(
@@ -684,7 +818,7 @@ def render_strat_body_into_bbox(
             draw_grain_plus = False
 
         ax_grain.add_patch(
-            Rectangle((0, b_m), gw, thick, facecolor=grain_face, edgecolor="black", lw=1.0, hatch=grain_hatch, zorder=2)
+            Rectangle((0, b_m), gw, thick, facecolor=grain_face, edgecolor="black", lw=1.0, hatch=grain_hatch, zorder=2, clip_on=True)
         )
         if draw_grain_plus:
             _draw_plus_grid_overlay(
@@ -773,6 +907,21 @@ else:
 if "log_lith_style_map" not in st.session_state:
     st.session_state["log_lith_style_map"] = {k: dict(v) for k, v in DEFAULT_LITH_STYLE.items()}
 
+# --- OPSI PALING AWAL: MODE TAMPILAN ---
+with st.container(border=True):
+    st.subheader("Pilih Mode Litologi Log")
+    view_mode = st.radio(
+        "Mode Tampilan",
+        options=["full", "compact_callout"],
+        format_func=lambda k: (
+            "1. Litologi Log Full (Scale, Lithology, Grain, Structures, Station, Notes, Age, Unit)"
+            if k == "full"
+            else "2. Kolom Ringkas + Callout Saja (seperti gambar)"
+        ),
+        horizontal=True,
+        key="log_view_mode",
+    )
+
 # --- PENGATURAN KERTAS & SKALA ---
 with st.container(border=True):
     st.subheader("Pengaturan Kertas & Skala")
@@ -788,51 +937,63 @@ with st.container(border=True):
     with c5:
         scale_mode = st.selectbox("Skala", options=["Skala Terkunci", "Otomatis Pas 1 Lembar"], key="log_scale_mode")
 
-    g1, g2 = st.columns([2, 3])
-    with g1:
-        grain_scale_mode = st.radio(
-            "Model Skala Grain",
-            options=list(GRAIN_SCALE_MODES.keys()),
-            format_func=lambda k: GRAIN_SCALE_MODES[k],
-            horizontal=False,
-            key="log_grain_scale_mode",
-        )
-    with g2:
-        grain_style_mode = st.radio(
-            "Opsi Simbol & Warna Litologi di Grain",
-            options=list(GRAIN_STYLE_MODES.keys()),
-            format_func=lambda k: GRAIN_STYLE_MODES[k],
-            horizontal=False,
-            key="log_grain_style_mode_v1",
-        )
-
+    show_cross_gaps = True
+    show_thickness = True
+    grain_scale_mode = "wentworth_cat"
+    grain_style_mode = "hatch_and_color"
     grain_max_num = 7.0
     grain_major_step = 2.0
-    if grain_scale_mode == "numeric_scale":
-        gn1, gn2 = st.columns(2)
-        with gn1:
-            grain_max_num = float(st.number_input("Maks Skala Ukuran Butir", min_value=2.0, max_value=20.0, value=7.0, step=1.0, key="log_grain_max_num"))
-        with gn2:
-            grain_major_step = float(st.number_input("Interval Angka Butir", min_value=0.5, max_value=5.0, value=2.0, step=0.5, key="log_grain_major_step"))
-
     fixed_ratio = 100
     track_hdr_cm = 4.2
-    if scale_mode == "Skala Terkunci":
-        sc1, sc2, sc3 = st.columns([2, 2, 2])
-        with sc1:
-            preset_choice = st.selectbox(
-                "Pilih Skala (1 : N)",
-                options=["1 : 25", "1 : 50", "1 : 100", "1 : 200", "1 : 250", "1 : 500", "Custom"],
-                index=2,
-                key="log_scale_preset",
+
+    if view_mode == "compact_callout":
+        cc1, cc2 = st.columns(2)
+        with cc1:
+            show_cross_gaps = st.checkbox("Tampilkan konektor silang (X) saat ada jeda", value=True, key="log_compact_gaps")
+        with cc2:
+            show_thickness = st.checkbox("Tampilkan info ketebalan (± m)", value=True, key="log_compact_thick")
+    else:
+        g1, g2 = st.columns([2, 3])
+        with g1:
+            grain_scale_mode = st.radio(
+                "Model Skala Grain",
+                options=list(GRAIN_SCALE_MODES.keys()),
+                format_func=lambda k: GRAIN_SCALE_MODES[k],
+                horizontal=False,
+                key="log_grain_scale_mode",
             )
-        with sc2:
-            if preset_choice == "Custom":
-                fixed_ratio = int(st.number_input("Nilai N Custom (1 : N)", min_value=1, max_value=100000, value=100, step=5, key="log_ratio"))
-            else:
-                fixed_ratio = int(preset_choice.split(":")[1].strip())
-        with sc3:
-            track_hdr_cm = float(st.number_input("Tinggi Header Kolom (cm)", min_value=2.0, max_value=8.0, value=4.2, step=0.5, key="log_track_hdr_cm"))
+        with g2:
+            grain_style_mode = st.radio(
+                "Opsi Simbol & Warna Litologi di Grain",
+                options=list(GRAIN_STYLE_MODES.keys()),
+                format_func=lambda k: GRAIN_STYLE_MODES[k],
+                horizontal=False,
+                key="log_grain_style_mode_v1",
+            )
+
+        if grain_scale_mode == "numeric_scale":
+            gn1, gn2 = st.columns(2)
+            with gn1:
+                grain_max_num = float(st.number_input("Maks Skala Ukuran Butir", min_value=2.0, max_value=20.0, value=7.0, step=1.0, key="log_grain_max_num"))
+            with gn2:
+                grain_major_step = float(st.number_input("Interval Angka Butir", min_value=0.5, max_value=5.0, value=2.0, step=0.5, key="log_grain_major_step"))
+
+        if scale_mode == "Skala Terkunci":
+            sc1, sc2, sc3 = st.columns([2, 2, 2])
+            with sc1:
+                preset_choice = st.selectbox(
+                    "Pilih Skala (1 : N)",
+                    options=["1 : 25", "1 : 50", "1 : 100", "1 : 200", "1 : 250", "1 : 500", "Custom"],
+                    index=2,
+                    key="log_scale_preset",
+                )
+            with sc2:
+                if preset_choice == "Custom":
+                    fixed_ratio = int(st.number_input("Nilai N Custom (1 : N)", min_value=1, max_value=100000, value=100, step=5, key="log_ratio"))
+                else:
+                    fixed_ratio = int(preset_choice.split(":")[1].strip())
+            with sc3:
+                track_hdr_cm = float(st.number_input("Tinggi Header Kolom (cm)", min_value=2.0, max_value=8.0, value=4.2, step=0.5, key="log_track_hdr_cm"))
 
 # --- PANEL ATUR WARNA & HATCH LITOLOGI ---
 with st.expander("🎨 Atur Warna & Pola (Hatch) Litologi Bawaan", expanded=False):
@@ -932,16 +1093,6 @@ with tab_body:
         else st.column_config.TextColumn("Warna (HEX)", help="Masukkan kode HEX #RRGGBB")
     )
 
-    editor_col_config = {
-        "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(DEFAULT_LITH_STYLE.keys()), required=True),
-        "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys()), required=True),
-        "Grain_Num": st.column_config.NumberColumn("Grain_Num", min_value=0.0, max_value=20.0, step=0.1),
-        "Warna_Picker": warna_picker_cfg,
-        "Warna_Hex": st.column_config.TextColumn("Override HEX", help="Kosong = ikut preset litologi"),
-        "Hatch": st.column_config.SelectboxColumn("Hatch", options=HATCH_OPTIONS),
-        "Callout_Simbol": st.column_config.TextColumn("Simbol Struktur/Fosil", help="Bebas isi kode/simbol (A, B, F, S, dll.)"),
-    }
-
     edited_df = st.data_editor(
         df_for_editor,
         num_rows="dynamic",
@@ -962,7 +1113,15 @@ with tab_body:
             "Age",
             "Unit",
         ],
-        column_config=editor_col_config,
+        column_config={
+            "Litologi": st.column_config.SelectboxColumn("Litologi", options=list(DEFAULT_LITH_STYLE.keys()), required=True),
+            "Grain": st.column_config.SelectboxColumn("Grain", options=list(GRAIN_WIDTH_MAP.keys()), required=True),
+            "Grain_Num": st.column_config.NumberColumn("Grain_Num", min_value=0.0, max_value=20.0, step=0.1),
+            "Warna_Picker": warna_picker_cfg,
+            "Warna_Hex": st.column_config.TextColumn("Override HEX", help="Kosong = ikut preset litologi"),
+            "Hatch": st.column_config.SelectboxColumn("Hatch", options=HATCH_OPTIONS),
+            "Callout_Simbol": st.column_config.TextColumn("Simbol Struktur/Fosil", help="Bebas isi kode/simbol (A, B, F, S, dll.)"),
+        },
         key="log_layers_editor",
     )
 
@@ -978,7 +1137,6 @@ with tab_body:
 
     st.session_state["log_layers_df"] = normalize_layers_df(merged_df)
 
-    # Color picker per baris (kompatibel di semua versi Streamlit Cloud)
     df_row_col = st.session_state["log_layers_df"].copy()
     if len(df_row_col) > 0:
         row_labels = [
@@ -1001,11 +1159,7 @@ with tab_body:
             cur_row["Warna_Hex"] if str(cur_row["Warna_Hex"]).strip() else cur_default_hex
         )
         with rc2:
-            picked_row_hex = st.color_picker(
-                "Picker Baris",
-                value=cur_row_hex,
-                key=f"log_row_cp_{sel_row_idx}",
-            )
+            picked_row_hex = st.color_picker("Picker Baris", value=cur_row_hex, key=f"log_row_cp_{sel_row_idx}")
         with rc3:
             st.write("")
             if st.button("Terapkan ke Baris", key="log_apply_row_color"):
@@ -1044,14 +1198,12 @@ footer_payload = {
     "mdpl_bawah": ftr_mdpl_bawah,
 }
 
-# --- HITUNG RENTANG & SKALA PRESISI ---
 valid_df = st.session_state["log_layers_df"]
 if len(valid_df) > 0:
     b_series = pd.to_numeric(valid_df["Bottom_m"], errors="coerce").dropna()
     t_series = pd.to_numeric(valid_df["Top_m"], errors="coerce").dropna()
     if len(b_series) > 0 and len(t_series) > 0:
-        y_min = float(b_series.min())
-        y_max = float(t_series.max())
+        y_min, y_max = float(b_series.min()), float(t_series.max())
         if y_max <= y_min:
             y_min, y_max = 0.0, 10.0
     else:
@@ -1061,118 +1213,12 @@ else:
 
 total_m = max(y_max - y_min, 0.1)
 w_cm, h_cm = get_paper_dims_cm(paper_size, orientation)
-header_h_cm = h_cm * 0.14
-footer_h_cm = h_cm * 0.12
-
-if scale_mode == "Otomatis Pas 1 Lembar":
-    body_h_cm = max(h_cm - header_h_cm - footer_h_cm, 5.0)
-    plot_h_cm = max(body_h_cm - track_hdr_cm, 1.0)
-    eff_ratio = (total_m * 100.0) / plot_h_cm
-    scale_text = f"1 : {eff_ratio:,.0f}".replace(",", ".")
-    export_h_cm = h_cm
-    cm_per_m = plot_h_cm / total_m
-else:
-    eff_ratio = float(fixed_ratio)
-    scale_text = f"1 : {fixed_ratio:,.0f}".replace(",", ".")
-    plot_h_cm, body_h_cm = calc_locked_log_heights_cm(total_m, int(fixed_ratio), track_hdr_cm)
-    export_h_cm = header_h_cm + body_h_cm + footer_h_cm
-    cm_per_m = 100.0 / eff_ratio
-
-st.info(
-    f"Skala aktif: **{scale_text}** (`1 m` lapangan = **`{cm_per_m:.2f} cm`** di kertas, "
-    f"tinggi area grafik **`{plot_h_cm:.2f} cm`**, total tinggi **`{export_h_cm:.2f} cm`**). "
-    "Saat mencetak PDF, pilih **Actual Size / 100%**."
-)
-
-notes_wrap = {"A0": 135, "A1": 115, "A2": 98, "A3": 82, "A4": 64}[paper_size]
 active_lith_map = st.session_state["log_lith_style_map"]
-
-# --- BUILD FIGURE GABUNGAN ---
-fig_merged = plt.figure(figsize=(w_cm * INCH_PER_CM, export_h_cm * INCH_PER_CM), facecolor="white")
-gs_m = GridSpec(
-    3,
-    1,
-    figure=fig_merged,
-    height_ratios=[header_h_cm, body_h_cm, footer_h_cm],
-    hspace=0.0,
-    left=0.085,
-    right=0.995,
-    top=0.995,
-    bottom=0.005,
-)
-ax_h = fig_merged.add_subplot(gs_m[0, 0])
-draw_header_panel(ax_h, header_payload, paper_size, orientation, scale_text, total_m)
-fig_merged.canvas.draw()
-render_strat_body_into_bbox(
-    fig_merged,
-    gs_m[1, 0].get_position(fig_merged),
-    df=valid_df,
-    lith_style_map=active_lith_map,
-    y_min=y_min,
-    y_max=y_max,
-    track_hdr_cm=track_hdr_cm,
-    plot_h_cm=plot_h_cm,
-    tick_step=float(tick_step),
-    invert_y=invert_axis,
-    notes_wrap_width=notes_wrap,
-    mdpl_bawah=ftr_mdpl_bawah,
-    grain_style_mode=grain_style_mode,
-    grain_scale_mode=grain_scale_mode,
-    grain_max_num=grain_max_num,
-    grain_major_step=grain_major_step,
-    custom_struct_img=custom_struct_img,
-)
-ax_f = fig_merged.add_subplot(gs_m[2, 0])
-draw_footer_panel(ax_f, footer_payload)
-
-# --- BUILD FIGURE TERPISAH ---
-fig_hdr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, header_h_cm * INCH_PER_CM), facecolor="white")
-ax_hdr_only = fig_hdr_only.add_axes([0.0, 0.0, 1.0, 1.0])
-draw_header_panel(ax_hdr_only, header_payload, paper_size, orientation, scale_text, total_m)
-
-fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, body_h_cm * INCH_PER_CM), facecolor="white")
-body_bbox = fig_body_only.add_axes([0.085, 0.0, 0.91, 1.0]).get_position()
-for _ax in list(fig_body_only.axes):
-    _ax.remove()
-fig_body_only.canvas.draw()
-render_strat_body_into_bbox(
-    fig_body_only,
-    body_bbox,
-    df=valid_df,
-    lith_style_map=active_lith_map,
-    y_min=y_min,
-    y_max=y_max,
-    track_hdr_cm=track_hdr_cm,
-    plot_h_cm=plot_h_cm,
-    tick_step=float(tick_step),
-    invert_y=invert_axis,
-    notes_wrap_width=notes_wrap,
-    mdpl_bawah=ftr_mdpl_bawah,
-    grain_style_mode=grain_style_mode,
-    grain_scale_mode=grain_scale_mode,
-    grain_max_num=grain_max_num,
-    grain_major_step=grain_major_step,
-    custom_struct_img=custom_struct_img,
-)
-
-fig_ftr_only = plt.figure(figsize=(w_cm * INCH_PER_CM, footer_h_cm * INCH_PER_CM), facecolor="white")
-ax_ftr_only = fig_ftr_only.add_axes([0.0, 0.0, 1.0, 1.0])
-draw_footer_panel(ax_ftr_only, footer_payload)
+is_vector_only = paper_size in ("A0", "A1")
 
 # --- PRATINJAU & UNDUHAN ---
 with st.container(border=True):
     st.subheader("Pratinjau & Unduhan")
-    export_mode = st.radio(
-        "Mode Unduhan",
-        options=["Gabung 1 Lembar (Header + Isi + Footer)", "Pisah per Bagian (Header / Isi / Footer)"],
-        horizontal=True,
-        key="log_export_mode",
-    )
-
-    is_vector_only = paper_size in ("A0", "A1")
-    if is_vector_only:
-        st.caption(f"Ukuran **{paper_size}** otomatis diekspor sebagai **PDF vektor** agar skala cetak presisi.")
-
     st.download_button(
         "Unduh Data Lapisan (CSV)",
         data=valid_df.to_csv(index=False).encode("utf-8"),
@@ -1181,7 +1227,101 @@ with st.container(border=True):
         key="log_dl_csv",
     )
 
-    if export_mode == "Gabung 1 Lembar (Header + Isi + Footer)":
+    if view_mode == "compact_callout":
+        fig_compact = render_compact_callout_log(
+            df=valid_df,
+            lith_style_map=active_lith_map,
+            w_cm=w_cm,
+            h_cm=h_cm,
+            invert_y=invert_axis,
+            show_cross_gaps=show_cross_gaps,
+            show_thickness=show_thickness,
+        )
+        st.pyplot(fig_compact, use_container_width=True)
+        cd1, cd2 = st.columns(2)
+        with cd1:
+            st.download_button(
+                f"Unduh Ringkas {paper_size} (PDF)",
+                data=fig_to_bytes(fig_compact, "pdf"),
+                file_name=f"litologi_ringkas_{paper_size}.pdf",
+                mime="application/pdf",
+                key="dl_compact_pdf",
+                use_container_width=True,
+            )
+        with cd2:
+            if not is_vector_only:
+                st.download_button(
+                    f"Unduh Ringkas {paper_size} (PNG 300 DPI)",
+                    data=fig_to_bytes(fig_compact, "png", dpi=300),
+                    file_name=f"litologi_ringkas_{paper_size}.png",
+                    mime="image/png",
+                    key="dl_compact_png",
+                    use_container_width=True,
+                )
+        plt.close(fig_compact)
+    else:
+        header_h_cm = h_cm * 0.14
+        footer_h_cm = h_cm * 0.12
+
+        if scale_mode == "Otomatis Pas 1 Lembar":
+            body_h_cm = max(h_cm - header_h_cm - footer_h_cm, 5.0)
+            plot_h_cm = max(body_h_cm - track_hdr_cm, 1.0)
+            eff_ratio = (total_m * 100.0) / plot_h_cm
+            scale_text = f"1 : {eff_ratio:,.0f}".replace(",", ".")
+            export_h_cm = h_cm
+            cm_per_m = plot_h_cm / total_m
+        else:
+            eff_ratio = float(fixed_ratio)
+            scale_text = f"1 : {fixed_ratio:,.0f}".replace(",", ".")
+            plot_h_cm, body_h_cm = calc_locked_log_heights_cm(total_m, int(fixed_ratio), track_hdr_cm)
+            export_h_cm = header_h_cm + body_h_cm + footer_h_cm
+            cm_per_m = 100.0 / eff_ratio
+
+        st.info(
+            f"Skala aktif: **{scale_text}** (`1 m` lapangan = **`{cm_per_m:.2f} cm`** di kertas, "
+            f"tinggi area grafik **`{plot_h_cm:.2f} cm`**, total tinggi **`{export_h_cm:.2f} cm`**). "
+            "Saat mencetak PDF, pilih **Actual Size / 100%**."
+        )
+
+        notes_wrap = {"A0": 135, "A1": 115, "A2": 98, "A3": 82, "A4": 64}[paper_size]
+
+        fig_merged = plt.figure(figsize=(w_cm * INCH_PER_CM, export_h_cm * INCH_PER_CM), facecolor="white")
+        gs_m = GridSpec(
+            3,
+            1,
+            figure=fig_merged,
+            height_ratios=[header_h_cm, body_h_cm, footer_h_cm],
+            hspace=0.0,
+            left=0.11,
+            right=0.995,
+            top=0.995,
+            bottom=0.005,
+        )
+        ax_h = fig_merged.add_subplot(gs_m[0, 0])
+        draw_header_panel(ax_h, header_payload, paper_size, orientation, scale_text, total_m)
+        fig_merged.canvas.draw()
+        render_strat_body_into_bbox(
+            fig_merged,
+            gs_m[1, 0].get_position(fig_merged),
+            df=valid_df,
+            lith_style_map=active_lith_map,
+            y_min=y_min,
+            y_max=y_max,
+            track_hdr_cm=track_hdr_cm,
+            plot_h_cm=plot_h_cm,
+            tick_step=float(tick_step),
+            invert_y=invert_axis,
+            notes_wrap_width=notes_wrap,
+            mdpl_bawah=ftr_mdpl_bawah,
+            grain_style_mode=grain_style_mode,
+            grain_scale_mode=grain_scale_mode,
+            grain_max_num=grain_max_num,
+            grain_major_step=grain_major_step,
+            custom_struct_img=custom_struct_img,
+        )
+        ax_f = fig_merged.add_subplot(gs_m[2, 0])
+        draw_footer_panel(ax_f, footer_payload)
+
         st.pyplot(fig_merged, use_container_width=True)
         d1, d2 = st.columns(2)
         with d1:
@@ -1203,77 +1343,4 @@ with st.container(border=True):
                     key="dl_merged_png",
                     use_container_width=True,
                 )
-    else:
-        st.markdown("### 📝 Header")
-        st.pyplot(fig_hdr_only, use_container_width=True)
-        h_dl1, h_dl2 = st.columns(2)
-        with h_dl1:
-            st.download_button(
-                "Unduh Header (PDF)",
-                data=fig_to_bytes(fig_hdr_only, "pdf"),
-                file_name=f"header_{paper_size}.pdf",
-                mime="application/pdf",
-                key="dl_hdr_pdf",
-                use_container_width=True,
-            )
-        with h_dl2:
-            if not is_vector_only:
-                st.download_button(
-                    "Unduh Header (PNG)",
-                    data=fig_to_bytes(fig_hdr_only, "png", dpi=300),
-                    file_name=f"header_{paper_size}.png",
-                    mime="image/png",
-                    key="dl_hdr_png",
-                    use_container_width=True,
-                )
-
-        st.divider()
-        st.markdown("### 🧱 Isi (Kolom Stratigrafi)")
-        st.pyplot(fig_body_only, use_container_width=True)
-        b_dl1, b_dl2 = st.columns(2)
-        with b_dl1:
-            st.download_button(
-                "Unduh Isi (PDF)",
-                data=fig_to_bytes(fig_body_only, "pdf"),
-                file_name=f"isi_log_{paper_size}.pdf",
-                mime="application/pdf",
-                key="dl_body_pdf",
-                use_container_width=True,
-            )
-        with b_dl2:
-            if not is_vector_only:
-                st.download_button(
-                    "Unduh Isi (PNG)",
-                    data=fig_to_bytes(fig_body_only, "png", dpi=300),
-                    file_name=f"isi_log_{paper_size}.png",
-                    mime="image/png",
-                    key="dl_body_png",
-                    use_container_width=True,
-                )
-
-        st.divider()
-        st.markdown("### 🧾 Footer")
-        st.pyplot(fig_ftr_only, use_container_width=True)
-        f_dl1, f_dl2 = st.columns(2)
-        with f_dl1:
-            st.download_button(
-                "Unduh Footer (PDF)",
-                data=fig_to_bytes(fig_ftr_only, "pdf"),
-                file_name=f"footer_{paper_size}.pdf",
-                mime="application/pdf",
-                key="dl_ftr_pdf",
-                use_container_width=True,
-            )
-        with f_dl2:
-            if not is_vector_only:
-                st.download_button(
-                    "Unduh Footer (PNG)",
-                    data=fig_to_bytes(fig_ftr_only, "png", dpi=300),
-                    file_name=f"footer_{paper_size}.png",
-                    mime="image/png",
-                    key="dl_ftr_png",
-                    use_container_width=True,
-                )
-
-for _f in (fig_merged, fig_hdr_only, fig_body_only, fig_ftr_only):
-    plt.close(_f)
+        plt.close(fig_merged)
