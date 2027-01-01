@@ -549,14 +549,26 @@ def render_strat_body_into_bbox(
         struct_txt = str(r.get("Struktur", "") or "").strip()
         callout_code = str(r.get("Callout_Simbol", "") or "").strip()
 
-        if struct_txt:
-            ax_struct.text(0.45, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
-
-        # Simbol struktur/fosil selalu di kolom STRUCTURES / FOSSILS
-        if callout_code:
+        # Simbol struktur/fosil selalu di tengah kolom STRUCTURES / FOSSILS
+        if struct_txt and callout_code:
+            ax_struct.text(0.32, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
             _draw_callout_badge(
                 ax_struct,
-                x_box=1.25,
+                x_box=1.18,
+                y_mid=y_mid,
+                symbol_code=callout_code,
+                y_min=y_min,
+                y_max=y_max,
+                box_w=0.55,
+                facecolor="white",
+                text_color="black",
+            )
+        elif struct_txt:
+            ax_struct.text(1.0, y_mid, struct_txt, fontsize=6.5, ha="center", va="center")
+        elif callout_code:
+            _draw_callout_badge(
+                ax_struct,
+                x_box=0.725,
                 y_mid=y_mid,
                 symbol_code=callout_code,
                 y_min=y_min,
