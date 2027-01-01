@@ -2,8 +2,9 @@ import io
 import textwrap
 import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
-from matplotlib.offsetbox import OffsetImage, AnnotationBbox
-from matplotlib.patches import FancyBboxPatch, Polygon, Rectangle
+from matplotlib.offsetbox import AnnotationBbox, OffsetImage
+from matplotlib.patches import FancyBboxPatch, PathPatch, Polygon, Rectangle
+from matplotlib.path import Path
 import numpy as np
 import pandas as pd
 from PIL import Image
@@ -70,7 +71,7 @@ GRAIN_STYLE_MODES = {
     "lith_only_white_grain": "Opsi 3: Warna & hatch di Lithology; Grain blok putih",
 }
 
-HATCH_OPTIONS = ["", "none", "..", "oo", "//", "\\\\", "xx", "--", "++", "..//"]
+HATCH_OPTIONS = ["", "none", "andesit_plus", "..", "oo", "//", "\\\\", "xx", "--", "++", "..//"]
 
 DEFAULT_LITH_STYLE = {
     "Batulempung": {"color": "#0f541b", "hatch": "--", "grain": "silt"},
@@ -80,7 +81,7 @@ DEFAULT_LITH_STYLE = {
     "Batupasir Kasar": {"color": "#dcd64a", "hatch": "oo", "grain": "c"},
     "Breksi / Konglomerat": {"color": "#b88b3a", "hatch": "xx", "grain": "pebb"},
     "Tuff": {"color": "#e8df9a", "hatch": "//", "grain": "vf"},
-    "Andesit": {"color": "#ff0505", "hatch": "++", "grain": "cobb"},
+    "Andesit": {"color": "#6c757d", "hatch": "andesit_plus", "grain": "cobb"},
 }
 
 REQUIRED_COLUMNS = [
@@ -134,7 +135,7 @@ DEFAULT_COMPOSITE_ROWS = pd.DataFrame(
         {"Bottom_m": 100.0, "Top_m": 100.6, "Litologi": "Batulempung", "Grain": "silt", "Grain_Num": 1.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "F", "Station": "STS 29", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
         {"Bottom_m": 100.6, "Top_m": 101.6, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "A", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
         {"Bottom_m": 101.6, "Top_m": 102.8, "Litologi": "Batupasir Kasar", "Grain": "c", "Grain_Num": 6.0, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "B", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
-        {"Bottom_m": 102.8, "Top_m": 103.8, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 4.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
+        {"Bottom_m": 102.8, "Top_m": 103.8, "Litologi": "Andesit", "Grain": "cobb", "Grain_Num": 6.8, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 19-20", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
         {"Bottom_m": 103.8, "Top_m": 104.5, "Litologi": "Batupasir Halus", "Grain": "f", "Grain_Num": 3.5, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
         {"Bottom_m": 104.5, "Top_m": 105.4, "Litologi": "Batupasir Sedang", "Grain": "m", "Grain_Num": 5.0, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
         {"Bottom_m": 105.4, "Top_m": 105.9, "Litologi": "Batupasir Halus", "Grain": "f", "Grain_Num": 3.0, "Warna_Hex": "", "Hatch": "", "Struktur": "", "Callout_Simbol": "", "Station": "STS 23", "Notes": "", "Age": "Miosen Tengah", "Unit": "Formasi Komposit"},
@@ -238,6 +239,60 @@ def group_contiguous_spans(df: pd.DataFrame, col: str) -> list[tuple[float, floa
         spans.append((cur_y0, cur_y1, cur_val))
 
     return spans
+
+
+def _draw_plus_grid_overlay(
+    ax,
+    x0: float,
+    x1: float,
+    y_bot: float,
+    y_top: float,
+    cols: int = 4,
+    rows_per_meter: float = 2.5,
+    edge_color: str = "#111111",
+    zorder: int = 2.5,
+):
+    width = x1 - x0
+    height = abs(y_top - y_bot)
+    if width <= 0 or height <= 0:
+        return
+
+    y_lo, y_hi = min(y_bot, y_top), max(y_bot, y_top)
+    n_rows = max(int(np.ceil(height * rows_per_meter)), 1)
+    dx = width / cols
+    dy = height / n_rows
+
+    arm_w = dx * 0.56
+    arm_t = dx * 0.22
+    arm_h = dy * 0.58
+    arm_vt = dy * 0.22
+
+    verts = []
+    codes = []
+    for r_idx in range(n_rows):
+        cy = y_lo + (r_idx + 0.5) * dy
+        for c_idx in range(cols):
+            cx = x0 + (c_idx + 0.5) * dx
+            h_rect = [
+                (cx - arm_w * 0.5, cy - arm_vt * 0.5),
+                (cx + arm_w * 0.5, cy - arm_vt * 0.5),
+                (cx + arm_w * 0.5, cy + arm_vt * 0.5),
+                (cx - arm_w * 0.5, cy + arm_vt * 0.5),
+                (cx - arm_w * 0.5, cy - arm_vt * 0.5),
+            ]
+            v_rect = [
+                (cx - arm_t * 0.5, cy - arm_h * 0.5),
+                (cx + arm_t * 0.5, cy - arm_h * 0.5),
+                (cx + arm_t * 0.5, cy + arm_h * 0.5),
+                (cx - arm_t * 0.5, cy + arm_h * 0.5),
+                (cx - arm_t * 0.5, cy - arm_h * 0.5),
+            ]
+            for poly in (h_rect, v_rect):
+                verts.extend(poly)
+                codes.extend([Path.MOVETO] + [Path.LINETO] * 3 + [Path.CLOSEPOLY])
+
+    patch = PathPatch(Path(verts, codes), facecolor=edge_color, edgecolor="none", zorder=zorder, clip_on=True)
+    ax.add_patch(patch)
 
 
 def _draw_callout_badge(
@@ -371,7 +426,7 @@ def render_strat_body_into_bbox(
         8,
         figure=fig,
         height_ratios=[track_hdr_cm, plot_h_cm],
-        width_ratios=[0.95, 1.35, 2.55, 0.95, 0.55, 4.35, 0.45, 0.55],
+        width_ratios=[1.35, 1.35, 2.55, 0.95, 0.55, 4.35, 0.45, 0.55],
         hspace=0.0,
         wspace=0.0,
         left=bbox.x0,
@@ -462,12 +517,27 @@ def render_strat_body_into_bbox(
     major_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + tick_step * 0.5, tick_step)
     minor_step = max(tick_step * 0.5, 0.25)
     minor_ticks = np.arange(np.floor(y_min), np.ceil(y_max) + minor_step * 0.5, minor_step)
-    ax_scale.set_xlim(-0.9, 1.0)
+    ax_scale.set_xlim(-1.4, 1.0)
     ax_scale.set_yticks(major_ticks)
     ax_scale.set_yticks(minor_ticks, minor=True)
-    ax_scale.set_yticklabels([f"{int(t)}" if float(t).is_integer() else f"{t:.1f}" for t in major_ticks], fontsize=7.6)
-    ax_scale.tick_params(axis="y", which="major", direction="inout", length=7, width=1.0, pad=3)
-    ax_scale.tick_params(axis="y", which="minor", direction="in", length=4, width=0.8)
+    ax_scale.set_yticklabels(
+        [f"{int(t)}" if float(t).is_integer() else f"{t:.1f}" for t in major_ticks],
+        fontsize=7.6,
+        clip_on=True,
+    )
+    ax_scale.tick_params(
+        axis="y",
+        which="major",
+        direction="out",
+        length=6,
+        width=1.0,
+        pad=3,
+        left=True,
+        labelleft=True,
+        right=False,
+        labelright=False,
+    )
+    ax_scale.tick_params(axis="y", which="minor", direction="out", length=3.5, width=0.8, left=True, right=False)
     ax_scale.spines["left"].set_visible(True)
     ax_scale.spines["left"].set_linewidth(1.6)
     ax_scale.spines["left"].set_color("black")
@@ -489,6 +559,7 @@ def render_strat_body_into_bbox(
     ax_grain.set_xlim(0, grain_x_max)
     ax_lith_bar.set_xlim(0, 1)
     ax_lith_bar.set_yticks([])
+    ax_lith_bar.tick_params(left=False, labelleft=False)
     ax_struct.set_xlim(0, 2.0)
     ax_struct.set_yticks([])
     ax_station.set_xlim(0, 1.0)
@@ -532,19 +603,35 @@ def render_strat_body_into_bbox(
         else:
             gw = GRAIN_WIDTH_MAP.get(str(r.get("Grain", style["grain"])).strip().lower(), 4.7)
 
-        ax_lith_bar.add_patch(Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=hatch, zorder=2))
+        use_custom_plus = hatch == "andesit_plus"
+        mpl_hatch = "" if use_custom_plus else hatch
+
+        ax_lith_bar.add_patch(
+            Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=mpl_hatch, zorder=2)
+        )
+        if use_custom_plus:
+            _draw_plus_grid_overlay(ax_lith_bar, 0.0, 1.0, b_m, t_m, cols=3, rows_per_meter=2.5, zorder=2.5)
 
         if grain_style_mode == "hatch_and_color":
             grain_face = color
-            grain_hatch = hatch
+            grain_hatch = mpl_hatch
+            draw_grain_plus = use_custom_plus
         elif grain_style_mode == "hatch_only_white":
             grain_face = "white"
-            grain_hatch = hatch
+            grain_hatch = mpl_hatch
+            draw_grain_plus = use_custom_plus
         else:
             grain_face = "white"
             grain_hatch = ""
+            draw_grain_plus = False
 
-        ax_grain.add_patch(Rectangle((0, b_m), gw, thick, facecolor=grain_face, edgecolor="black", lw=1.0, hatch=grain_hatch, zorder=2))
+        ax_grain.add_patch(
+            Rectangle((0, b_m), gw, thick, facecolor=grain_face, edgecolor="black", lw=1.0, hatch=grain_hatch, zorder=2)
+        )
+        if draw_grain_plus:
+            cols_grain = max(int(round((gw / max(grain_x_max, 1e-6)) * 4)), 1)
+            _draw_plus_grid_overlay(ax_grain, 0.0, gw, b_m, t_m, cols=cols_grain, rows_per_meter=2.5, zorder=2.5)
+
         ax_grain.plot([0, grain_x_max], [t_m, t_m], color="black", lw=0.85, zorder=3, clip_on=True)
 
         if prev_gw is not None and prev_y_edge is not None:
@@ -853,10 +940,10 @@ gs_m = GridSpec(
     figure=fig_merged,
     height_ratios=[header_h_cm, body_h_cm, footer_h_cm],
     hspace=0.0,
-    left=0.045,
-    right=1.0,
-    top=1.0,
-    bottom=0.0,
+    left=0.085,
+    right=0.995,
+    top=0.995,
+    bottom=0.005,
 )
 ax_h = fig_merged.add_subplot(gs_m[0, 0])
 draw_header_panel(ax_h, header_payload, paper_size, orientation, scale_text, total_m)
@@ -889,7 +976,7 @@ ax_hdr_only = fig_hdr_only.add_axes([0.0, 0.0, 1.0, 1.0])
 draw_header_panel(ax_hdr_only, header_payload, paper_size, orientation, scale_text, total_m)
 
 fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, body_h_cm * INCH_PER_CM), facecolor="white")
-body_bbox = fig_body_only.add_axes([0.045, 0.0, 0.955, 1.0]).get_position()
+body_bbox = fig_body_only.add_axes([0.085, 0.0, 0.91, 1.0]).get_position()
 for _ax in list(fig_body_only.axes):
     _ax.remove()
 render_strat_body_into_bbox(
