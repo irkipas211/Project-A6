@@ -241,16 +241,25 @@ def group_contiguous_spans(df: pd.DataFrame, col: str) -> list[tuple[float, floa
     return spans
 
 
+def _get_ax_data_per_inch(ax, x_span: float, y_span: float) -> tuple[float, float]:
+    fig = ax.figure
+    bbox = ax.get_position()
+    fig_w_in, fig_h_in = fig.get_size_inches()
+    ax_w_in = max(bbox.width * fig_w_in, 0.1)
+    ax_h_in = max(bbox.height * fig_h_in, 0.1)
+    return x_span / ax_w_in, y_span / ax_h_in
+
+
 def _draw_plus_grid_overlay(
     ax,
     x0: float,
     x1: float,
     y_bot: float,
     y_top: float,
-    cols: int = 4,
-    rows_per_meter: float = 2.5,
+    x_xlim_span: float,
+    y_ylim_span: float,
     edge_color: str = "#111111",
-    zorder: int = 2.5,
+    zorder: float = 2.5,
 ):
     width = x1 - x0
     height = abs(y_top - y_bot)
@@ -258,41 +267,72 @@ def _draw_plus_grid_overlay(
         return
 
     y_lo, y_hi = min(y_bot, y_top), max(y_bot, y_top)
-    n_rows = max(int(np.ceil(height * rows_per_meter)), 1)
-    dx = width / cols
-    dy = height / n_rows
+    data_per_in_x, data_per_in_y = _get_ax_data_per_inch(ax, x_xlim_span, y_ylim_span)
 
-    arm_w = dx * 0.56
-    arm_t = dx * 0.22
-    arm_h = dy * 0.58
-    arm_vt = dy * 0.22
+    # Ukuran fisik tanda plus (dalam inci) agar selalu proporsional & renggang
+    base_size_in = 0.13
+    spacing_in = 0.25
+
+    # Jika lapisan sangat tipis, kecilkan plus proporsional agar tetap simetris (tidak gepeng)
+    height_in = height / max(data_per_in_y, 1e-6)
+    if height_in < 0.045:
+        return
+    if height_in < spacing_in * 0.9:
+        scale = max(height_in / (spacing_in * 0.9), 0.45)
+        size_in = base_size_in * scale
+        step_y_in = max(height_in * 0.85, size_in * 1.15)
+        rows = [y_lo + 0.5 * height]
+    else:
+        size_in = base_size_in
+        step_y_in = spacing_in
+        step_y = step_y_in * data_per_in_y
+        n_rows = max(int(np.floor(height / step_y)), 1)
+        total_grid_y = (n_rows - 1) * step_y
+        y_start = y_lo + 0.5 * (height - total_grid_y)
+        rows = [y_start + i * step_y for i in range(n_rows)]
+
+    step_x_in = spacing_in
+    step_x = step_x_in * data_per_in_x
+    width_in = width / max(data_per_in_x, 1e-6)
+    if width_in < size_in * 0.7:
+        cols = [x0 + 0.5 * width]
+        size_in = min(size_in, width_in * 0.85)
+    else:
+        n_cols = max(int(np.floor(width / step_x)), 1)
+        total_grid_x = (n_cols - 1) * step_x
+        x_start = x0 + 0.5 * (width - total_grid_x)
+        cols = [x_start + i * step_x for i in range(n_cols)]
+
+    arm_x = size_in * data_per_in_x
+    arm_y = size_in * data_per_in_y
+    thick_x = arm_x * 0.34
+    thick_y = arm_y * 0.34
 
     verts = []
     codes = []
-    for r_idx in range(n_rows):
-        cy = y_lo + (r_idx + 0.5) * dy
-        for c_idx in range(cols):
-            cx = x0 + (c_idx + 0.5) * dx
+    for cy in rows:
+        for cx in cols:
             h_rect = [
-                (cx - arm_w * 0.5, cy - arm_vt * 0.5),
-                (cx + arm_w * 0.5, cy - arm_vt * 0.5),
-                (cx + arm_w * 0.5, cy + arm_vt * 0.5),
-                (cx - arm_w * 0.5, cy + arm_vt * 0.5),
-                (cx - arm_w * 0.5, cy - arm_vt * 0.5),
+                (cx - arm_x * 0.5, cy - thick_y * 0.5),
+                (cx + arm_x * 0.5, cy - thick_y * 0.5),
+                (cx + arm_x * 0.5, cy + thick_y * 0.5),
+                (cx - arm_x * 0.5, cy + thick_y * 0.5),
+                (cx - arm_x * 0.5, cy - thick_y * 0.5),
             ]
             v_rect = [
-                (cx - arm_t * 0.5, cy - arm_h * 0.5),
-                (cx + arm_t * 0.5, cy - arm_h * 0.5),
-                (cx + arm_t * 0.5, cy + arm_h * 0.5),
-                (cx - arm_t * 0.5, cy + arm_h * 0.5),
-                (cx - arm_t * 0.5, cy - arm_h * 0.5),
+                (cx - thick_x * 0.5, cy - arm_y * 0.5),
+                (cx + thick_x * 0.5, cy - arm_y * 0.5),
+                (cx + thick_x * 0.5, cy + arm_y * 0.5),
+                (cx - thick_x * 0.5, cy + arm_y * 0.5),
+                (cx - thick_x * 0.5, cy - arm_y * 0.5),
             ]
             for poly in (h_rect, v_rect):
                 verts.extend(poly)
                 codes.extend([Path.MOVETO] + [Path.LINETO] * 3 + [Path.CLOSEPOLY])
 
-    patch = PathPatch(Path(verts, codes), facecolor=edge_color, edgecolor="none", zorder=zorder, clip_on=True)
-    ax.add_patch(patch)
+    if verts:
+        patch = PathPatch(Path(verts, codes), facecolor=edge_color, edgecolor="none", zorder=zorder, clip_on=True)
+        ax.add_patch(patch)
 
 
 def _draw_callout_badge(
@@ -571,6 +611,8 @@ def render_strat_body_into_bbox(
     ax_unit.set_xlim(0, 1.0)
     ax_unit.set_yticks([])
 
+    y_ylim_span = max(abs(y_max - y_min), 1e-6)
+
     station_spans = group_contiguous_spans(df, "Station")
     for y0, y1, st_code in station_spans:
         ax_station.plot([0, 1], [y0, y0], color="black", lw=0.9, ls=":")
@@ -610,7 +652,16 @@ def render_strat_body_into_bbox(
             Rectangle((0, b_m), 1.0, thick, facecolor=color, edgecolor="black", lw=0.8, hatch=mpl_hatch, zorder=2)
         )
         if use_custom_plus:
-            _draw_plus_grid_overlay(ax_lith_bar, 0.0, 1.0, b_m, t_m, cols=3, rows_per_meter=2.5, zorder=2.5)
+            _draw_plus_grid_overlay(
+                ax_lith_bar,
+                0.0,
+                1.0,
+                b_m,
+                t_m,
+                x_xlim_span=1.0,
+                y_ylim_span=y_ylim_span,
+                zorder=2.5,
+            )
 
         if grain_style_mode == "hatch_and_color":
             grain_face = color
@@ -629,8 +680,16 @@ def render_strat_body_into_bbox(
             Rectangle((0, b_m), gw, thick, facecolor=grain_face, edgecolor="black", lw=1.0, hatch=grain_hatch, zorder=2)
         )
         if draw_grain_plus:
-            cols_grain = max(int(round((gw / max(grain_x_max, 1e-6)) * 4)), 1)
-            _draw_plus_grid_overlay(ax_grain, 0.0, gw, b_m, t_m, cols=cols_grain, rows_per_meter=2.5, zorder=2.5)
+            _draw_plus_grid_overlay(
+                ax_grain,
+                0.0,
+                gw,
+                b_m,
+                t_m,
+                x_xlim_span=grain_x_max,
+                y_ylim_span=y_ylim_span,
+                zorder=2.5,
+            )
 
         ax_grain.plot([0, grain_x_max], [t_m, t_m], color="black", lw=0.85, zorder=3, clip_on=True)
 
@@ -979,6 +1038,7 @@ fig_body_only = plt.figure(figsize=(w_cm * INCH_PER_CM, body_h_cm * INCH_PER_CM)
 body_bbox = fig_body_only.add_axes([0.085, 0.0, 0.91, 1.0]).get_position()
 for _ax in list(fig_body_only.axes):
     _ax.remove()
+fig_body_only.canvas.draw()
 render_strat_body_into_bbox(
     fig_body_only,
     body_bbox,
